@@ -13,49 +13,129 @@ struct SettingsView: View {
   @State private var selectedTab: SettingsTab = .general
 
   var body: some View {
-    NavigationSplitView {
-      // Sidebar
-      List(selection: self.$selectedTab) {
-        ForEach(SettingsTab.allCases, id: \.self) { tab in
-          Label(tab.title, systemImage: tab.icon)
-            .tag(tab)
+    #if os(macOS)
+      NavigationSplitView {
+        self.settingsSidebar
+          .navigationTitle("Settings")
+          .listStyle(.sidebar)
+          .frame(minWidth: 210)
+      } detail: {
+        self.settingsDetail(for: self.selectedTab)
+          .appNavigationActions(showsSettings: false)
+      }
+      .frame(minWidth: 720, minHeight: 560)
+    #else
+      List {
+        ForEach(SettingsSection.allCases, id: \.self) { section in
+          Section(section.title) {
+            ForEach(section.tabs, id: \.self) { tab in
+              NavigationLink(value: tab) {
+                Label(tab.title, systemImage: tab.icon)
+              }
+            }
+          }
         }
       }
       .navigationTitle("Settings")
-      .frame(minWidth: 200)
-    } detail: {
-      // Detail view
-      Group {
-        switch self.selectedTab {
-        case .general:
-          GeneralSettingsView()
-        case .appearance:
-          AppearanceSettingsView()
-        case .charts:
-          ChartsSettingsView()
-        case .privacy:
-          DataPrivacySettingsView()
-        case .notifications:
-          NotificationsSettingsView()
-        case .windowManagement:
-          WindowManagementSettingsView()
-        case .exportBackup:
-          ExportBackupSettingsView()
-        case .advanced:
-          AdvancedSettingsView()
-        case .psychologicalStates:
-          PsychologicalStatesSettingsView()
+      .navigationDestination(for: SettingsTab.self) { tab in
+        self.settingsDetail(for: tab)
+      }
+      .appNavigationActions(showsSettings: false)
+    #endif
+  }
+
+  @ViewBuilder
+  private func settingsDetail(for tab: SettingsTab) -> some View {
+    switch tab {
+    case .general:
+      GeneralSettingsView()
+    case .appearance:
+      AppearanceSettingsView()
+    case .charts:
+      ChartsSettingsView()
+    case .privacy:
+      DataPrivacySettingsView()
+    case .notifications:
+      NotificationsSettingsView()
+    case .windowManagement:
+      WindowManagementSettingsView()
+    case .exportBackup:
+      ExportBackupSettingsView()
+    case .advanced:
+      AdvancedSettingsView()
+    case .psychologicalStates:
+      PsychologicalStatesSettingsView()
+    }
+  }
+
+  @ViewBuilder
+  private var settingsSidebar: some View {
+    #if os(macOS)
+      List(selection: self.$selectedTab) {
+        self.settingsSections
+      }
+    #else
+      List {
+        self.settingsSections
+      }
+    #endif
+  }
+
+  @ViewBuilder
+  private var settingsSections: some View {
+    ForEach(SettingsSection.allCases, id: \.self) { section in
+      Section(section.title) {
+        ForEach(section.tabs, id: \.self) { tab in
+          #if os(macOS)
+            Label(tab.title, systemImage: tab.icon)
+              .tag(tab)
+          #else
+            Button {
+              self.selectedTab = tab
+            } label: {
+              HStack {
+                Label(tab.title, systemImage: tab.icon)
+                Spacer()
+                if self.selectedTab == tab {
+                  Image(systemName: "checkmark")
+                    .foregroundStyle(.tint)
+                }
+              }
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+          #endif
         }
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .frame(minWidth: 600, minHeight: 500)
   }
 }
 
 // MARK: - Settings Tab Enum
 
-enum SettingsTab: CaseIterable {
+enum SettingsSection: CaseIterable {
+  case preferences, data, system, advanced
+
+  var title: String {
+    switch self {
+    case .preferences: "Preferences"
+    case .data: "Data & Privacy"
+    case .system: "System"
+    case .advanced: "Advanced"
+    }
+  }
+
+  var tabs: [SettingsTab] {
+    switch self {
+    case .preferences: [.general, .appearance, .charts]
+    case .data: [.privacy, .exportBackup]
+    case .system: [.notifications, .windowManagement, .psychologicalStates]
+    case .advanced: [.advanced]
+    }
+  }
+}
+
+enum SettingsTab: Hashable {
   case general, appearance, charts, privacy, notifications, windowManagement,
     exportBackup, advanced, psychologicalStates
 
@@ -89,7 +169,9 @@ enum SettingsTab: CaseIterable {
 }
 
 #Preview {
-  SettingsView()
+  NavigationStack {
+    SettingsView()
+  }
 }
 
 // MARK: - Missing Settings Views (Placeholders)

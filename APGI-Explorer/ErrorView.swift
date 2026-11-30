@@ -374,30 +374,28 @@ struct LongRunningOperationView: View {
 
 // MARK: - Preview
 
-struct ErrorView_Previews: PreviewProvider {
-  static var previews: some View {
-    Group {
-      ErrorView(error: .networkError(URLError(.notConnectedToInternet))) {
-        // Retry action for preview
-      }
-      .previewDisplayName("Network Error")
-
-      ErrorView(error: .invalidParameters) {
-        // Retry action for preview
-      }
-      .previewDisplayName("Invalid Parameters")
-
-      ErrorView(error: .offlineMode) {
-        // Retry action for preview
-      }
-      .previewDisplayName("Offline Mode")
-
-      LongRunningOperationView(
-        message: "Processing your data...",
-        progress: 0.75,
-        cancel: { /* Cancel action for preview */  }
-      )
-      .previewDisplayName("Long Running Operation")
-    }
+#Preview("Network Error") {
+  ErrorView(error: .networkError(URLError(.notConnectedToInternet))) {
+    // Retry action for preview
   }
+}
+
+#Preview("Invalid Parameters") {
+  ErrorView(error: .invalidParameters) {
+    // Retry action for preview
+  }
+}
+
+#Preview("Offline Mode") {
+  ErrorView(error: .offlineMode) {
+    // Retry action for preview
+  }
+}
+
+#Preview("Long Running Operation") {
+  LongRunningOperationView(
+    message: "Processing your data...",
+    progress: 0.75,
+    cancel: { /* Cancel action for preview */  }
+  )
 }

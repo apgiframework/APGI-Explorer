@@ -48,7 +48,7 @@ extension EnhancedProfileChart {
       .padding()
       .background(
         RoundedRectangle(cornerRadius: 12)
-          .fill(Color(NSColor.controlBackgroundColor).opacity(0.2))
+          .fill(AppColors.secondaryBackground.opacity(0.2))
           .shadow(radius: 5)
       )
       .padding()
@@ -121,7 +121,7 @@ extension EnhancedProfileChart {
       .padding()
       .background(
         RoundedRectangle(cornerRadius: 12)
-          .fill(Color(NSColor.controlBackgroundColor).opacity(0.2))
+          .fill(AppColors.secondaryBackground.opacity(0.2))
           .shadow(radius: 5)
       )
       .padding()
@@ -189,7 +189,7 @@ extension EnhancedProfileChart {
       .padding()
       .background(
         RoundedRectangle(cornerRadius: 12)
-          .fill(Color(NSColor.controlBackgroundColor).opacity(0.2))
+          .fill(AppColors.secondaryBackground.opacity(0.2))
           .shadow(radius: 5)
       )
       .padding()
@@ -255,7 +255,7 @@ extension EnhancedProfileChart {
       .padding()
       .background(
         RoundedRectangle(cornerRadius: 12)
-          .fill(Color(NSColor.controlBackgroundColor).opacity(0.2))
+          .fill(AppColors.secondaryBackground.opacity(0.2))
           .shadow(radius: 5)
       )
       .padding()

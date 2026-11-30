@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import Foundation
 import os.log
@@ -127,7 +128,6 @@ class ScreenshotAutomationRunner {
     return isValidToken
   }
 }
-
 // MARK: - Command Line Interface
 
 extension ScreenshotAutomationRunner {
@@ -275,3 +275,4 @@ extension ScreenshotAutomationRunner {
       """)
   }
 }
+#endif

@@ -94,7 +94,9 @@ struct DataPrivacySettingsView: View {
     .navigationTitle("Data & Privacy")
     .sheet(isPresented: self.$showingPrivacyPolicy) {
       PrivacyPolicyView()
-        .frame(minWidth: 600, minHeight: 500)
+        #if os(macOS)
+          .frame(minWidth: 600, minHeight: 500)
+        #endif
     }
     .alert("Export Data", isPresented: self.$showingDataExport) {
       Button("Cancel", role: .cancel) {

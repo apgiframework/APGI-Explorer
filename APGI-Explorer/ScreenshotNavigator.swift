@@ -1,3 +1,4 @@
+#if os(macOS)
 import Accessibility
 import AppKit
 import Foundation
@@ -172,6 +173,7 @@ class ScreenNavigator {
     nil
   }
 }
+#endif
 
 // MARK: - Screen Info
 

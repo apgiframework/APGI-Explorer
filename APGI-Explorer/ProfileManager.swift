@@ -4,6 +4,9 @@ import os.log
 import os.signpost
 import PDFKit
 import SwiftUI
+#if os(macOS)
+  import AppKit
+#endif
 
 @MainActor
 class ProfileManager: ObservableObject {
@@ -497,7 +500,11 @@ class ProfileManager: ObservableObject {
             return await self.writeExportData(await self.exportToCSV(profile: profile), for: profile, format: format)
         case .png:
             let apgiScores = await self.enhancedProfile(from: profile.results)
-            return exportProfileAsPNG(profile: profile, apgiScores: apgiScores)
+            #if os(macOS)
+                return exportProfileAsPNG(profile: profile, apgiScores: apgiScores)
+            #else
+                return nil
+            #endif
         case .spss, .stata:
             return nil
         case .rData, .excel, .xml, .bibTeX, .endNote, .apa, .mla:
@@ -590,6 +597,7 @@ extension ProfileManager {
         return Double(numericString)
     }
 
+    #if os(macOS)
     private func exportProfileAsPNG(profile: QuizProfile, apgiScores: APGIProfile) -> URL? {
         let filename = ExportUtilities.generateExportFilename(profile: profile, format: .png)
         let tempDir = ExportUtilities.getTemporaryDirectory()
@@ -637,6 +645,7 @@ extension ProfileManager {
 
         return nsImage
     }
+    #endif
 }
 
 // MARK: - Profile Chart View for PNG Export

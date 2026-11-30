@@ -216,11 +216,11 @@ struct PrivacyPolicyView: View {
     // Update analytics settings
     if self.consentToAnalytics {
       #if os(iOS)
-        AnalyticsService.shared.enableAnalytics()
+        ConsoleAnalyticsService.shared.enable(true)
       #endif
     } else {
       #if os(iOS)
-        AnalyticsService.shared.disableAnalytics()
+        ConsoleAnalyticsService.shared.enable(false)
       #endif
     }
 
@@ -389,7 +389,9 @@ struct ConsentReviewSheet: View {
         }
       }
     }
-    .frame(minWidth: 500, minHeight: 400)
+    #if os(macOS)
+      .frame(minWidth: 500, minHeight: 400)
+    #endif
   }
 }
 

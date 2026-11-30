@@ -99,23 +99,20 @@ extension EmptyStateView {
 
 // MARK: - Preview
 
-struct EmptyStateView_Previews: PreviewProvider {
-  static var previews: some View {
-    Group {
-      EmptyStateView.noStates
-        .previewDisplayName("No States")
+#Preview("No States") {
+  EmptyStateView.noStates
+}
 
-      EmptyStateView.noSimilarStates
-        .previewDisplayName("No Similar States")
+#Preview("No Similar States") {
+  EmptyStateView.noSimilarStates
+}
 
-      EmptyStateView(
-        icon: "tray",
-        title: "Custom Empty State",
-        message: "This is a custom empty state with an action button.",
-        actionTitle: "Do Something",
-        action: { os_log("Action tapped", log: OSLog.default, type: .info) }
-      )
-      .previewDisplayName("Custom with Action")
-    }
-  }
+#Preview("Custom with Action") {
+  EmptyStateView(
+    icon: "tray",
+    title: "Custom Empty State",
+    message: "This is a custom empty state with an action button.",
+    actionTitle: "Do Something",
+    action: { os_log("Action tapped", log: OSLog.default, type: .info) }
+  )
 }

@@ -66,7 +66,7 @@ struct ParameterSliderView: View {
       }
     }
     .padding()
-    .background(Color(.windowBackgroundColor))
+    .background(AppColors.primaryBackground)
     .cornerRadius(10)
   }
 }

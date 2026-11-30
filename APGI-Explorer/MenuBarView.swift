@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import SwiftUI
 import os.log
@@ -73,3 +74,4 @@ struct MenuBarView: View {
     }
   }
 }
+#endif

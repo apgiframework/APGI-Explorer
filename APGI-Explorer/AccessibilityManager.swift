@@ -100,7 +100,8 @@ class AccessibilityManager: ObservableObject {
       self.largeTextEnabled =
         UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory
       self.voiceOverEnabled = UIAccessibility.isVoiceOverRunning
-      self.preferredContentSize = UIApplication.shared.preferredContentSizeCategory
+      self.preferredContentSize =
+        ContentSizeCategory(UIApplication.shared.preferredContentSizeCategory) ?? .medium
     #endif
     #if os(macOS)
       self.reducedMotionEnabled = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -115,7 +116,8 @@ class AccessibilityManager: ObservableObject {
 
   private func updateContentSize() {
     #if canImport(UIKit)
-      self.preferredContentSize = UIApplication.shared.preferredContentSizeCategory
+      self.preferredContentSize =
+        ContentSizeCategory(UIApplication.shared.preferredContentSizeCategory) ?? .medium
       self.largeTextEnabled = self.preferredContentSize.isAccessibilityCategory
     #endif
   }

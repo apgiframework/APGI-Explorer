@@ -89,6 +89,9 @@ struct PsychologicalStatesView: View {
       self.mainContent
     }
     .navigationTitle("Psychological States")
+    #if os(iOS)
+      .navigationBarTitleDisplayMode(.inline)
+    #endif
     .toolbar {
       ToolbarItem {
         if !self.searchText.isEmpty || self.selectedParameter != "All" {

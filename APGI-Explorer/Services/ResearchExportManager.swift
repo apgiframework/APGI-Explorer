@@ -203,23 +203,28 @@ class ResearchExportManager: ObservableObject {
     try sheetXML.write(
       to: worksheetsDir.appendingPathComponent("sheet1.xml"), atomically: true, encoding: .utf8)
 
-    // Create ZIP archive
-    let zipFile = tempDir.appendingPathComponent("temp.xlsx")
-    let process = Process()
-    process.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
-    process.arguments = ["-r", zipFile.path, ".", "-x", "*.DS_Store"]
-    process.currentDirectoryURL = tempDir
-    try process.run()
-    process.waitUntilExit()
+    #if os(macOS)
+      // Create ZIP archive. Process and /usr/bin/zip are macOS-only APIs.
+      let zipFile = tempDir.appendingPathComponent("temp.xlsx")
+      let process = Process()
+      process.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+      process.arguments = ["-r", zipFile.path, ".", "-x", "*.DS_Store"]
+      process.currentDirectoryURL = tempDir
+      try process.run()
+      process.waitUntilExit()
 
-    guard process.terminationStatus == 0 else {
+      guard process.terminationStatus == 0 else {
+        try? FileManager.default.removeItem(at: tempDir)
+        throw ExportError.unknown
+      }
+
+      let zipData = try Data(contentsOf: zipFile)
+      try FileManager.default.removeItem(at: tempDir)
+      return zipData
+    #else
       try? FileManager.default.removeItem(at: tempDir)
-      throw ExportError.unknown
-    }
-
-    let zipData = try Data(contentsOf: zipFile)
-    try FileManager.default.removeItem(at: tempDir)
-    return zipData
+      throw ExportError.unsupportedFormat
+    #endif
   }
 
   private func exportBibTeX(_ profile: ProfileExport) throws -> Data {

@@ -1,4 +1,6 @@
-import AppKit
+#if os(macOS)
+  import AppKit
+#endif
 import CoreData
 import CoreSpotlight
 import OSLog
@@ -135,18 +137,22 @@ struct APGIExplorerApp: App {
     1.0 / max(0.1, animationSpeed)
   }
 
-  @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+  #if os(macOS)
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+  #endif
 
   let persistenceController = PersistenceController.shared
 
   init() {
     // Check for screenshot mode command line argument
-    if CommandLine.arguments.contains("--screenshot-mode") {
-      Task { @MainActor in
-        try? await Task.sleep(nanoseconds: 2_000_000_000)
-        ScreenshotAutomationRunner.run()
+    #if os(macOS)
+      if CommandLine.arguments.contains("--screenshot-mode") {
+        Task { @MainActor in
+          try? await Task.sleep(nanoseconds: 2_000_000_000)
+          ScreenshotAutomationRunner.run()
+        }
       }
-    }
+    #endif
 
     // Notification authorization is requested only from the Notifications settings action.
 
@@ -208,31 +214,37 @@ struct APGIExplorerApp: App {
     #if os(macOS)
       // Keep these windows available but they'll be accessible from the main window tabs by default
       WindowGroup("State Explorer", id: "state-explorer") {
-        PsychologicalStatesView()
-          .environmentObject(self.stateModel)
-          .environmentObject(self.themeManager)
-          .environment(\.font, Font.system(size: self.fontSize))
-          .environment(\.animationSpeed, self.animationSpeed)
-          .environment(\.showTooltips, self.showTooltips)
-          .environment(\.debugModeEnabled, self.debugMode)
-          .environment(\.experimentalFeaturesEnabled, self.experimentalFeatures)
-          .environment(\.appDependencies, AppDependencies.shared)
-          .preferredColorScheme(self.themeManager.currentTheme.getColorScheme())
-          .environment(\.currentTheme, self.themeManager.currentTheme)
+        NavigationStack {
+          PsychologicalStatesView()
+            .appNavigationActions()
+            .environmentObject(self.stateModel)
+            .environmentObject(self.themeManager)
+            .environment(\.font, Font.system(size: self.fontSize))
+            .environment(\.animationSpeed, self.animationSpeed)
+            .environment(\.showTooltips, self.showTooltips)
+            .environment(\.debugModeEnabled, self.debugMode)
+            .environment(\.experimentalFeaturesEnabled, self.experimentalFeatures)
+            .environment(\.appDependencies, AppDependencies.shared)
+            .preferredColorScheme(self.themeManager.currentTheme.getColorScheme())
+            .environment(\.currentTheme, self.themeManager.currentTheme)
+        }
       }
       .defaultSize(width: 1200, height: 800)
 
       WindowGroup("Profile Comparison", id: "profile-comparison") {
-        ProfileComparisonView()
-          .environmentObject(self.profileManager)
-          .environmentObject(self.themeManager)
-          .environment(\.font, Font.system(size: self.fontSize))
-          .environment(\.animationSpeed, self.animationSpeed)
-          .environment(\.showTooltips, self.showTooltips)
-          .environment(\.debugModeEnabled, self.debugMode)
-          .environment(\.experimentalFeaturesEnabled, self.experimentalFeatures)
-          .preferredColorScheme(self.themeManager.currentTheme.getColorScheme())
-          .environment(\.currentTheme, self.themeManager.currentTheme)
+        NavigationStack {
+          ProfileComparisonView()
+            .appNavigationActions()
+            .environmentObject(self.profileManager)
+            .environmentObject(self.themeManager)
+            .environment(\.font, Font.system(size: self.fontSize))
+            .environment(\.animationSpeed, self.animationSpeed)
+            .environment(\.showTooltips, self.showTooltips)
+            .environment(\.debugModeEnabled, self.debugMode)
+            .environment(\.experimentalFeaturesEnabled, self.experimentalFeatures)
+            .preferredColorScheme(self.themeManager.currentTheme.getColorScheme())
+            .environment(\.currentTheme, self.themeManager.currentTheme)
+        }
       }
       .defaultSize(width: 1000, height: 700)
 

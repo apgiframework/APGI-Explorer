@@ -1,3 +1,4 @@
+#if os(macOS)
 import Accessibility
 import AppKit
 import CoreGraphics
@@ -135,3 +136,4 @@ func startScreenshotAutomation() {
 
  This file now serves as the main entry point with legacy compatibility.
  */
+#endif

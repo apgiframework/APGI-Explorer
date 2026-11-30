@@ -143,6 +143,7 @@ struct IntroView: View {
         }
       }
       .padding()
+      .appNavigationActions()
     }
     .navigationTitle(NSLocalizedString("intro_navigation_title", comment: ""))
     #if os(iOS)

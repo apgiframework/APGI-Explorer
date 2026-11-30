@@ -234,11 +234,7 @@ private struct PersonalResultsView: View {
   }
 
   private var cardBackground: Color {
-    #if os(macOS)
-      Color(NSColor.controlBackgroundColor)
-    #else
-      Color(.secondarySystemBackground)
-    #endif
+    AppColors.secondaryBackground
   }
 
   private func interpretEpsilon(_: Double) -> String {
@@ -286,7 +282,11 @@ private struct PersonalResultsView: View {
         )
         self.analytics.track(event: .profileCreated(profileType: self.profileType))
         #if os(iOS)
-          StoreKit.requestReview()
+          if let windowScene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first {
+            AppStore.requestReview(in: windowScene)
+          }
         #endif
         await MainActor.run {
           self.savedProfileName = trimmedProfileName

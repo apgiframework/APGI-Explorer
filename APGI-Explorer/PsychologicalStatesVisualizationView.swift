@@ -11,23 +11,77 @@ struct PsychologicalStatesVisualizationView: View {
   private let pointSize: CGFloat = 8
 
   var body: some View {
-    HSplitView {
+    Group {
+      #if os(macOS)
+      HSplitView {
+        visualizationPanels
+      }
+      #else
+      VStack(spacing: 0) {
+        visualizationPanels
+      }
+      #endif
+    }
+    .navigationTitle(Text("Psychological States Visualization"))
+    #if os(iOS)
+      .navigationBarTitleDisplayMode(.inline)
+    #endif
+    .onAppear {
+      self.stateModel.states.sort { $0.name < $1.name }
+    }
+  }
+
+  @ViewBuilder
+  private var visualizationPanels: some View {
+    #if os(macOS)
+    HStack(spacing: 0) {
+      phaseSpacePanel
+      stateDetailsPanel
+    }
+    #else
+    VStack(spacing: 0) {
+      phaseSpacePanel
+      stateDetailsPanel
+    }
+    #endif
+  }
+
+  private var phaseSpacePanel: some View {
       // Left side - Phase Space Chart
         VStack(spacing: 0) {
           // Header with legend
           VStack(spacing: APGISpacing.sm) {
             Text("Phase Space: Precision vs. Threshold")
-              .font(APGITypography.h2)
+              #if os(iOS)
+                .font(.headline)
+                .multilineTextAlignment(.center)
+              #else
+                .font(APGITypography.h2)
+              #endif
               .padding(.top, APGISpacing.md)
 
             // Legend
-            HStack(spacing: 20) {
-              self.legendItem(color: .neuromodGreen, label: "Positive")
-              self.legendItem(color: .precisionRed, label: "Negative")
-              self.legendItem(color: .thresholdBlue, label: "Neutral")
-              self.legendItem(color: .errorYellow, label: "Overwhelm")
-              self.legendItem(color: .workspacePurple, label: "Transcendent")
-            }
+            #if os(iOS)
+              LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 88), alignment: .leading)],
+                alignment: .leading,
+                spacing: 6
+              ) {
+                self.legendItem(color: .neuromodGreen, label: "Positive")
+                self.legendItem(color: .precisionRed, label: "Negative")
+                self.legendItem(color: .thresholdBlue, label: "Neutral")
+                self.legendItem(color: .errorYellow, label: "Overwhelm")
+                self.legendItem(color: .workspacePurple, label: "Transcendent")
+              }
+            #else
+              HStack(spacing: 20) {
+                self.legendItem(color: .neuromodGreen, label: "Positive")
+                self.legendItem(color: .precisionRed, label: "Negative")
+                self.legendItem(color: .thresholdBlue, label: "Neutral")
+                self.legendItem(color: .errorYellow, label: "Overwhelm")
+                self.legendItem(color: .workspacePurple, label: "Transcendent")
+              }
+            #endif
           }
           .padding(.horizontal, APGISpacing.md)
 
@@ -47,23 +101,27 @@ struct PsychologicalStatesVisualizationView: View {
             .frame(height: 200)
             .background(Color.darkNavy)
         }
-        .frame(minWidth: 500)
+        #if os(macOS)
+          .frame(minWidth: 500)
+        #else
+          .frame(maxWidth: .infinity)
+        #endif
+  }
 
-        // Right side - State Details
-        VStack {
-          if let state = selectedState {
-            self.stateDetailsView(state: state)
-          } else {
-            self.emptyStateDetails
-          }
-        }
-        .frame(minWidth: 400, maxWidth: .infinity)
-        .background(Color.spaceBlack)
+  private var stateDetailsPanel: some View {
+    VStack {
+      if let state = selectedState {
+        self.stateDetailsView(state: state)
+      } else {
+        self.emptyStateDetails
       }
-    .navigationTitle("Psychological States Visualization")
-    .onAppear {
-      self.stateModel.states.sort { $0.name < $1.name }
     }
+    #if os(macOS)
+      .frame(minWidth: 400, maxWidth: .infinity)
+    #else
+      .frame(maxWidth: .infinity)
+    #endif
+    .background(Color.spaceBlack)
   }
 
   // MARK: - Phase Space Chart
@@ -182,7 +240,7 @@ struct PsychologicalStatesVisualizationView: View {
           .padding(.vertical, 8)
           .padding(.trailing, 8)
       }
-      .background(Color(NSColor.textBackgroundColor))
+      .background(AppColors.secondaryBackground)
       .cornerRadius(8)
       .overlay(
         RoundedRectangle(cornerRadius: 8)

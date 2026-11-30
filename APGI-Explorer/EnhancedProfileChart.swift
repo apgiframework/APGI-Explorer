@@ -333,7 +333,7 @@ struct EnhancedProfileChart: View {
       .padding()
       .background(
         RoundedRectangle(cornerRadius: 12)
-          .fill(Color(NSColor.controlBackgroundColor).opacity(0.2))
+          .fill(Color.secondary.opacity(0.2))
           .shadow(radius: 5)
       )
       .padding()

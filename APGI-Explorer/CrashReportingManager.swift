@@ -91,7 +91,7 @@ class CrashReportingManager: ObservableObject {
       deviceInfo["deviceModel"] = UIDevice.current.model
       deviceInfo["systemName"] = UIDevice.current.systemName
       deviceInfo["systemVersion"] = UIDevice.current.systemVersion
-      deviceInfo["orientation"] = UIDevice.current.orientation.description
+      deviceInfo["orientation"] = String(describing: UIDevice.current.orientation)
     #elseif os(macOS)
       deviceInfo["deviceModel"] = "Mac"
       deviceInfo["systemName"] = "macOS"

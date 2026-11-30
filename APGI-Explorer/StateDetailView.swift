@@ -49,7 +49,7 @@ struct StateDetailView: View {
             label: "Illustrative body-signal attention", value: "\(self.state.parameters.somaticBias)")
         }
         .padding()
-        .background(Color(.windowBackgroundColor))
+        .background(AppColors.primaryBackground)
         .cornerRadius(10)
 
         // Optional: Save this state to a profile for reference
@@ -83,7 +83,7 @@ struct StateDetailView: View {
             .disabled(self.selectedProfile == nil)
           }
           .padding()
-          .background(Color(.windowBackgroundColor))
+          .background(AppColors.primaryBackground)
           .cornerRadius(10)
         }
 

@@ -1,3 +1,4 @@
+#if os(macOS)
 import Accessibility
 import AppKit
 import Foundation
@@ -240,3 +241,4 @@ class ScreenshotAccessibilityManager {
     return elements
   }
 }
+#endif

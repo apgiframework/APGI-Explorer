@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import Foundation
 import os.log
@@ -34,7 +35,6 @@ struct ProductionScreenshotConfig {
     allowedEnvironments: [.development, .staging]
   )
 }
-
 // MARK: - Environment
 
 enum ScreenshotEnvironment: String, CaseIterable {
@@ -255,3 +255,4 @@ class ProductionScreenshotAutomationEngine {
     self.logger.log("⚠️ Consent revoked")
   }
 }
+#endif

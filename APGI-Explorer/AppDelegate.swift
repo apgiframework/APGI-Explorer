@@ -1,19 +1,20 @@
-import Cocoa
+#if os(macOS)
+  import Cocoa
 
-class AppDelegate: NSObject, NSApplicationDelegate {
-  func applicationDidFinishLaunching(_: Notification) {
-    self.checkForUpdatesIfConfigured()
-    Task { await SpotlightManager.shared.purgeLegacyIndex() }
-    Task { @MainActor in await ExplorerAPIStatus.shared.refresh() }
-  }
+  class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_: Notification) {
+      self.checkForUpdatesIfConfigured()
+      Task { await SpotlightManager.shared.purgeLegacyIndex() }
+      Task { @MainActor in await ExplorerAPIStatus.shared.refresh() }
+    }
 
-  func applicationWillTerminate(_: Notification) {
-    // Cleanup if needed
-  }
+    func applicationWillTerminate(_: Notification) {
+      // Cleanup if needed
+    }
 
-  // MARK: - Updates
+    // MARK: - Updates
 
-  private func checkForUpdatesIfConfigured() {
+    private func checkForUpdatesIfConfigured() {
     guard
       let feedURLString = Bundle.main.object(forInfoDictionaryKey: "AppUpdateFeedURL") as? String,
       let feedURL = URL(string: feedURLString)
@@ -59,7 +60,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }.resume()
   }
 
-  private func isVersion(_ candidate: String, newerThan baseline: String) -> Bool {
-    candidate.compare(baseline, options: .numeric) == .orderedDescending
+    private func isVersion(_ candidate: String, newerThan baseline: String) -> Bool {
+      candidate.compare(baseline, options: .numeric) == .orderedDescending
+    }
   }
-}
+#endif

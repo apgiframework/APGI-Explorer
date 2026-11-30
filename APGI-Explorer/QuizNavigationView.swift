@@ -6,6 +6,7 @@ struct QuizNavigationView: View {
   var body: some View {
     NavigationStack {
       QuizView()
+        .appNavigationActions()
         .toolbar {
           #if os(iOS)
             ToolbarItem(placement: .navigationBarTrailing) {

@@ -99,5 +99,7 @@
 	<string>APGI Explorer needs access to network volumes for data synchronization.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
 	<string>APGI Explorer needs access to removable volumes for data backup and export.</string>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<false/>
 </dict>
 </plist>

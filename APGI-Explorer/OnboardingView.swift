@@ -141,7 +141,7 @@ struct OnboardingView: View {
             self.bottomIndicator
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.windowBackgroundColor))
+        .background(AppColors.primaryBackground)
     }
 
     private var mainContent: some View {
@@ -257,7 +257,7 @@ struct OnboardingStepView: View {
                     }
                 }
                 .padding()
-                .background(Color(.controlBackgroundColor))
+                .background(AppColors.secondaryBackground)
                 .cornerRadius(10)
                 .padding(.horizontal, 40)
             }

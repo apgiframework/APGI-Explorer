@@ -47,18 +47,11 @@ enum PlatformAdapter {
 
   // MARK: - Window Management
 
+  #if os(macOS)
   static func openWindow(type: WindowManager.WindowType, content: @escaping () -> some View) {
-    #if os(macOS)
       WindowManager.shared.openWindow(type: type, content: content)
-    #else
-      // On iOS, we navigate instead of opening new windows
-      NotificationCenter.default.post(
-        name: .navigateToView,
-        object: type,
-        userInfo: ["content": content()]
-      )
-    #endif
   }
+  #endif
 
   static func minimizeWindow() {
     #if os(macOS)
@@ -164,7 +157,9 @@ enum PlatformAdapter {
       return fileURL
     #endif
 
-    return nil
+    #if os(macOS)
+      return nil
+    #endif
   }
 
   // MARK: - System Integration

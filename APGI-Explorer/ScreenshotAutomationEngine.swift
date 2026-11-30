@@ -1,3 +1,4 @@
+#if os(macOS)
 import Accessibility
 import AppKit
 import CoreGraphics
@@ -416,3 +417,4 @@ struct ScreenshotReport: Codable {
     0.0
   }
 }
+#endif

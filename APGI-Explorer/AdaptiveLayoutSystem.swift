@@ -82,7 +82,9 @@ enum AdaptiveLayoutSystem {
 
   static var screenSize: CGSize {
     #if os(iOS)
-      return UIScreen.main.bounds.size
+      // Screen dimensions depend on the active window. Prefer the size class
+      // supplied by SwiftUI at the call site instead of querying UIKit here.
+      return .zero
     #else
       return NSScreen.main?.frame.size ?? CGSize(width: 1920, height: 1080)
     #endif
@@ -105,7 +107,7 @@ enum AdaptiveLayoutSystem {
   static func columnsForHorizontalSizeClass(_ sizeClass: UserInterfaceSizeClass?) -> Int {
     switch (self.deviceType, sizeClass) {
     case (.iPad, .regular):
-      self.isLandscape ? 4 : 3
+      3
     case (.iPad, .compact):
       2
     case (.iPhone, .regular):

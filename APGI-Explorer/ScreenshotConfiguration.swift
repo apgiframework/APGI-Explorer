@@ -1,3 +1,4 @@
+#if os(macOS)
 import Accessibility
 import AppKit
 import CoreGraphics
@@ -18,7 +19,6 @@ enum ScreenRecordingPermission {
         CGRequestScreenCaptureAccess()
     }
 }
-
 // MARK: - Configuration
 
 struct ScreenshotConfig: Codable {
@@ -288,3 +288,4 @@ struct ScreenNavigation {
         )
     ]
 }
+#endif

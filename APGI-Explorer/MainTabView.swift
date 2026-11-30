@@ -10,6 +10,7 @@ struct MainTabView: View {
     TabView {
       NavigationStack {
         ContentView()
+          .appNavigationActions()
       }
       .tabItem {
         Label("Home", systemImage: "house.fill")
@@ -17,6 +18,7 @@ struct MainTabView: View {
 
       NavigationStack {
         PsychologicalStatesView()
+          .appNavigationActions()
       }
       .tabItem {
         Label("States", systemImage: "brain.head.profile")
@@ -24,6 +26,7 @@ struct MainTabView: View {
 
       NavigationStack {
         PsychologicalStatesVisualizationView()
+          .appNavigationActions()
       }
       .tabItem {
         Label("Visualization", systemImage: "chart.dots.scatter")
@@ -31,6 +34,7 @@ struct MainTabView: View {
 
       NavigationStack {
         ProfileComparisonView()
+          .appNavigationActions()
       }
       .tabItem {
         Label("Compare", systemImage: "person.2.fill")
@@ -43,7 +47,9 @@ struct MainTabView: View {
         Label("Settings", systemImage: "gearshape.fill")
       }
     }
-    .frame(minWidth: 800, minHeight: 600)
+    #if os(macOS)
+      .frame(minWidth: 800, minHeight: 600)
+    #endif
     .preferredColorScheme(self.themeManager.currentTheme.getColorScheme())
     .environment(\.currentTheme, self.themeManager.currentTheme)
     .onReceive(self.themeManager.$currentTheme) { _ in

@@ -166,20 +166,18 @@ struct ProgressRingView: View {
 
 // MARK: - Previews
 
-struct LoadingOverlay_Previews: PreviewProvider {
-  static var previews: some View {
-    Group {
-      LoadingOverlay(message: "Loading states...")
-        .previewDisplayName("Loading Overlay")
+#Preview("Loading Overlay") {
+  LoadingOverlay(message: "Loading states...")
+}
 
-      LoadingIndicator(message: "Processing...", size: .large)
-        .previewDisplayName("Loading Indicator")
+#Preview("Loading Indicator") {
+  LoadingIndicator(message: "Processing...", size: .large)
+}
 
-      FullScreenLoadingView(message: "Analyzing your responses...")
-        .previewDisplayName("Full Screen Loading")
+#Preview("Full Screen Loading") {
+  FullScreenLoadingView(message: "Analyzing your responses...")
+}
 
-      ProgressRingView(progress: 0.75, message: "Generating profile...")
-        .previewDisplayName("Progress Ring")
-    }
-  }
+#Preview("Progress Ring") {
+  ProgressRingView(progress: 0.75, message: "Generating profile...")
 }

@@ -1,6 +1,9 @@
 import Combine
-import QuartzCore
 import SwiftUI
+#if os(macOS)
+  import AppKit
+  import QuartzCore
+#endif
 
 @MainActor
 class ThemeManager: ObservableObject {
@@ -41,8 +44,8 @@ class ThemeManager: ObservableObject {
   }
 
   private func applyTheme() {
-    DispatchQueue.main.async {
-      // Apply theme changes smoothly to prevent visual artifacts
+    #if os(macOS)
+      // Apply theme changes smoothly to prevent visual artifacts.
       NSAnimationContext.runAnimationGroup { context in
         context.duration = 0.15
         context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
@@ -52,14 +55,14 @@ class ThemeManager: ObservableObject {
           self.applyThemeToWindow(window)
         }
 
-        // Apply to all windows
         for window in NSApp.windows {
           self.applyThemeToWindow(window)
         }
       }
-    }
+    #endif
   }
 
+  #if os(macOS)
   private func applyThemeToWindow(_ window: NSWindow) {
     switch self.currentTheme {
     case .system:
@@ -70,6 +73,7 @@ class ThemeManager: ObservableObject {
       window.appearance = NSAppearance(named: .darkAqua)
     }
   }
+  #endif
 
   func setTheme(_ theme: AppTheme) {
     self.currentTheme = theme
