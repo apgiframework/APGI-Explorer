@@ -78,7 +78,7 @@ struct DataPrivacySettingsView: View {
           .buttonStyle(.bordered)
           .disabled(self.isWorking)
 
-          Button("Delete All Data") {
+          Button("Delete Saved Profiles") {
             self.showingDataDeletion = true
           }
           .buttonStyle(.borderedProminent)
@@ -107,14 +107,14 @@ struct DataPrivacySettingsView: View {
     } message: {
       Text("Export all your profile data in a portable format.")
     }
-    .alert("Delete All Data", isPresented: self.$showingDataDeletion) {
+    .alert("Delete Saved Profiles", isPresented: self.$showingDataDeletion) {
       Button("Cancel", role: .cancel) {
       }
       Button("Delete", role: .destructive) {
         self.deleteAllData()
       }
     } message: {
-      Text("This action cannot be undone. All your profiles and data will be permanently deleted.")
+      Text("This deletes saved profiles and clears secure data and crash reports. Questionnaire sessions, backups, and exported files are not deleted. This action cannot be undone.")
     }
     .alert("Data & Privacy", isPresented: self.$showingOperationResult) {
       Button("OK", role: .cancel) {}
@@ -188,7 +188,7 @@ struct DataPrivacySettingsView: View {
         CrashReportingManager.shared.clearCrashReports()
 
         await MainActor.run {
-          self.operationMessage = "All user data has been deleted successfully."
+          self.operationMessage = "Saved profiles, secure data, and crash reports have been cleared. Questionnaire sessions, backups, and exported files remain."
           self.showingOperationResult = true
           self.isWorking = false
         }

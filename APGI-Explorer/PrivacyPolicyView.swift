@@ -103,9 +103,7 @@ struct PrivacyPolicyView: View {
       InfoCard(title: "How We Use Your Data") {
         VStack(alignment: .leading, spacing: LayoutConstants.smallSpacing) {
           Text("• **Profile Generation**: To create and store your psychological profiles.")
-          Text("• **App Improvement**: Anonymous analytics help us understand usage patterns.")
-          Text("• **Bug Fixes**: Crash reports help us identify and fix issues.")
-          Text("• **Feature Development**: Usage data guides our development priorities.")
+          Text("• **Local diagnostics**: Analytics and crash-reporting preferences control local diagnostics; this release does not send them to a server.")
         }
         .font(.body)
       }
@@ -115,7 +113,7 @@ struct PrivacyPolicyView: View {
         VStack(alignment: .leading, spacing: LayoutConstants.smallSpacing) {
           Text("• **Local Storage**: All personal data is stored locally on your device.")
           Text("• **No Cloud Sync**: We don't automatically sync your data to cloud services.")
-          Text("• **Encryption**: Sensitive data is encrypted when stored.")
+          Text("• **Storage protection**: Profiles have no separate app-level encryption. Small secrets use the system Keychain.")
           Text("• **No Third-Party Sharing**: We never sell or share your personal data.")
         }
         .font(.body)
@@ -124,9 +122,8 @@ struct PrivacyPolicyView: View {
       // Your Rights
       InfoCard(title: "Your Rights") {
         VStack(alignment: .leading, spacing: LayoutConstants.smallSpacing) {
-          Text("• **Access**: You can view all data stored about you in the app.")
-          Text("• **Export**: Export your profiles and data at any time.")
-          Text("• **Delete**: Remove your data and profiles permanently.")
+          Text("• **Access and export**: You can view and export saved profiles.")
+          Text("• **Delete**: You can delete saved profiles in Settings. Questionnaire sessions, backups and exported files remain.")
           Text("• **Consent**: Choose what data to share for analytics and crash reporting.")
         }
         .font(.body)
@@ -144,14 +141,14 @@ struct PrivacyPolicyView: View {
         // Analytics Consent
         ToggleRow(
           title: "Anonymous Analytics",
-          description: "Help improve APGI Explorer by sharing anonymous usage data",
+          description: "Allow local anonymous usage diagnostics; this release does not transmit them",
           isOn: self.$consentToAnalytics
         )
 
         // Crash Reporting Consent
         ToggleRow(
           title: "Crash Reports",
-          description: "Automatically send crash reports to help us fix bugs",
+          description: "Allow local crash reports; this release does not transmit them",
           isOn: self.$consentToCrashReporting
         )
       }
@@ -200,11 +197,8 @@ struct PrivacyPolicyView: View {
       .buttonStyle(SecondaryButtonStyle())
       .accessibilityLabel("Export all my data")
 
-      Button("Delete All Data") {
-        self.deleteAllData()
-      }
-      .buttonStyle(DestructiveButtonStyle())
-      .accessibilityLabel("Delete all my data")
+      Text("To delete saved profiles, use Settings → Data & Privacy. Questionnaire sessions, backups, and exported files are not deleted by that action.")
+        .font(.caption)
     }
     .padding(.top)
   }
@@ -252,25 +246,6 @@ struct PrivacyPolicyView: View {
     }
   }
 
-  private func deleteAllData() {
-    // Show confirmation dialog
-    // This would need to be implemented with proper confirmation
-    Task {
-      do {
-        let profileManager = ProfileManager()
-        try await profileManager.deleteAllUserData()
-        #if os(iOS)
-          HapticFeedback.shared.notification(.success)
-        #endif
-        os_log("All user data deleted")
-      } catch {
-        #if os(iOS)
-          HapticFeedback.shared.notification(.error)
-        #endif
-        ErrorHandlingManager.shared.handle(error, context: "Privacy Policy Delete")
-      }
-    }
-  }
 }
 
 struct ToggleRow: View {

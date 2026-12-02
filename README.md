@@ -36,7 +36,7 @@ A macOS self-report questionnaire app that helps users reflect on how they descr
 
 - **App Name**: APGI-Explorer
 - **Bundle Identifier**: `com.lesoto.APGI-Explorer`
-- **Platform**: macOS (SwiftUI). The shipping target currently requires **macOS 26.3** and a compatible Xcode SDK; the earlier "macOS 12.0+" figure is no longer the deployment target.
+- **Platform**: macOS (SwiftUI). The app target currently requires **macOS 27.0** and a compatible Xcode SDK.
 - **Architecture**: Built with Xcode's standard architectures. A verified universal (arm64 + x86_64) distribution build has not been produced by CI.
 - **Version Status**: Version 1.0, an **exploratory personal release**. Research mode and all paid products are disabled in this build.
 
@@ -171,7 +171,7 @@ APGI-Explorer/                      # repository root
 │   ├── Assets.xcassets/
 │   ├── Info.plist, PrivacyInfo.xcprivacy, APGI-Explorer.entitlements
 ├── APGI-ExplorerTests/             # XCTest target (unit, contract and native research tests)
-├── APGI-ExplorerUITests/           # UI test source (not registered as a target; CI does not run it)
+├── APGI-ExplorerUITests/           # UI test target; CI builds it and runs it informationally
 ├── APGI-Explorer-iOS/              # iOS app entry and privacy manifest (not a shipping target)
 ├── Tests/ExplorerCoreTests/        # Portable Swift tests run by `swift test`
 ├── Package.swift                   # Builds the portable Core on Linux for CI
@@ -296,7 +296,7 @@ The app includes 9 settings categories:
 1. **General**: Onboarding, behavior, profiles, API connection check, research entry (shown only when research is enabled)
 2. **Appearance**: Themes, accessibility, colors, layout options
 3. **Charts**: Chart styles, comparison modes, advanced options
-4. **Privacy**: Analytics consent, crash-reporting consent, delete all data
+4. **Privacy**: Analytics consent, crash-reporting consent, delete saved profiles
 5. **Export & Backup**: Format preferences, quality settings, backup automation
 6. **Notifications**: Sound, badges, reminder preferences
 7. **Window Management**: Arrangement preferences, layout options
@@ -306,7 +306,7 @@ The app includes 9 settings categories:
 ### Settings Features
 
 - **Real-time Configuration**: Settings changes apply without restart
-- **Individual Reset Options**: Reset specific settings or delete all data
+- **Individual Reset Options**: Reset specific settings or delete saved profiles
 - **Import/Export Settings**: Backup and share configuration profiles
 - **Validation Manager**: Automatic settings validation and error correction
 - **Cloud Sync Settings**: **Not implemented** (there is no cloud sync)
@@ -331,8 +331,8 @@ The app includes 9 settings categories:
 - **Encryption**: There is no separate encryption layer over stored profiles; protection comes from the macOS sandbox and FileVault. Small secrets use the Keychain (device-local, `ThisDeviceOnly` for research credentials).
 - **Granular Permissions**: Separate controls for analytics consent, crash-reporting consent and notifications
 - **Data Export**: Export in standard formats (JSON, CSV, PDF)
-- **Data Deletion**: "Delete All Data" in Settings removes local data
-- **Privacy Controls**: Consent toggles and delete-all in Settings → Privacy; data retention periods are not yet configurable
+- **Data Deletion**: Settings can delete saved profiles and clear secure data and crash reports. Questionnaire sessions, backups and exported files remain.
+- **Privacy Controls**: Consent toggles and saved-profile deletion in Settings → Privacy; data retention periods are not yet configurable
 - **Regulatory status**: No GDPR or CCPA compliance certification is claimed. Research consent (four versioned purposes served by the API) is built but disabled and awaits approved consent texts.
 
 ### Security Measures
@@ -375,7 +375,7 @@ App Store publication, product delisting, branch protection, and retiring the fo
 ### Test Suite
 
 - **Unit Tests**: Core functionality tests in the `APGI-ExplorerTests` XCTest target; coverage is reported by CI
-- **UI Tests**: UI test source exists in `APGI-ExplorerUITests`, but it is not registered as a target and CI does not run it
+- **UI Tests**: `APGI-ExplorerUITests` is a registered target; CI builds it and runs it as an informational check.
 - **Export Tests**: Export format validation, including rejection of unimplemented writers
 - **Accessibility Tests**: Accessibility manager tests; no full compliance audit
 - **Performance Tests**: Performance test cases exist; no response-time threshold is enforced
@@ -404,8 +404,8 @@ App Store publication, product delisting, branch protection, and retiring the fo
 
 ### Build Requirements
 
-- **Xcode**: Current Xcode with the macOS 26.3 SDK or later (CI uses the latest stable Xcode)
-- **macOS Target**: 26.3 minimum deployment target for the app
+- **Xcode**: Xcode with a macOS 27.0 SDK or later (CI uses the latest stable Xcode)
+- **macOS Target**: 27.0 minimum deployment target for the app
 - **Swift Version**: The app target builds in Swift 5 language mode; the portable package needs Swift 6.2 (swift-tools-version 6.2)
 - **Architecture**: Xcode standard architectures
 - **Frameworks**: SwiftUI, Core Data, PDFKit, Charts, CoreSpotlight (purge only), AppKit, StoreKit (gated off). Earlier references to TabularData do not apply; it is not imported.

@@ -1,0 +1,45 @@
+# Production readiness and audit TODO
+
+Audit date: 2026-12-02. **Provisional readiness: 35/100 for a public production release.** This is a judgment, not a measured certification. The privacy deletion gap, lack of verified native and interactive end-to-end results, and outstanding release and research dependencies drive the score. Personal exploratory use and a research release have different requirements; research and paid products remain disabled.
+
+**Coverage limitation:** This is an incomplete audit, not a claim that every source file was read or every defect found. The repository has approximately 35,000 lines of Swift and Python, generated contracts, native resources, scripts, and CI. This pass inspected the project structure, documentation, configuration, selected persistence/privacy paths and security boundaries, and ran the checks below. A focused security review was not a complete independently validated security audit. Dead-code, duplication, dependency freshness, performance, and all remaining source paths still require systematic review. Historical reports in `docs/EXPLORER_AUDIT.md` are evidence of earlier work, not proof of present behavior.
+
+## P0 — privacy and release blockers
+
+- [ ] **Define and implement complete local deletion** — `APGI-Explorer/SettingsViews/DataPrivacySettingsView.swift:179`, `APGI-Explorer/PersistenceController.swift:266`, `APGI-Explorer/QuizView.swift:243`, `APGI-Explorer/FileStorageManager.swift:60`. The current action deletes saved profiles, secure data and crash reports, but leaves Core Data questionnaire journals, the in-progress UserDefaults snapshot, and app-managed backups. Decide whether app-managed backups and settings are included; explicitly explain that user-selected exports outside app control remain. Unify deletion, prevent active sessions or backup timers from recreating data, report partial failures, update in-memory state, and add persistence/relaunch tests. The UI now describes the narrower operation accurately.
+- [ ] **Verify the actual release build and user flows** — `APGI-Explorer.xcodeproj/project.pbxproj:459`, `.github/workflows/ci.yml:99`, `.github/workflows/ci.yml:169`. Verify signed sandbox entitlements, clean install, migration, import/export, backup, privacy controls and accessibility on supported macOS. UI tests are informational in CI, so a green workflow alone does not establish this. This pass did not complete a visual or interactive review.
+- [ ] **Decide release platform support** — `APGI-Explorer.xcodeproj/project.pbxproj:459`, `.github/workflows/ci.yml:109`. The app targets macOS 27.0 while CI chooses the latest stable Xcode; confirm that the runner SDK supports that deployment target and that excluding earlier macOS releases is intentional. README now matches the target.
+- [ ] **Set legal licensing** — `README.md:533`, `README.md:582`. The README refers to MIT, but there is no LICENSE file and the app property list states all rights reserved. The owner must select and supply the intended license; do not infer permission to add one.
+
+## P1 — correctness and operability
+
+- [ ] **Resolve failure and partial-deletion behavior** — `APGI-Explorer/SettingsViews/DataPrivacySettingsView.swift:182`, `APGI-Explorer/ProfileManager.swift:229`. Profile deletions save individually; an error can leave a partially deleted set. A separate unused manager method operates on its in-memory array. Decide the desired transaction and recovery behavior when consolidating deletion.
+- [ ] **Stop silently dropping persistence errors** — `APGI-Explorer/ProfileManager.swift:271`, `APGI-Explorer/FileStorageManager.swift:48`, `APGI-Explorer/PersistenceController.swift:114`. Auto-save ignores errors, directory creation uses `try?`, and some fetches treat errors as absence. Trace callers and surface failures without creating duplicate records or claiming a save succeeded; regression-test failure paths.
+- [ ] **Review data-retention and security semantics for research** — `APGI-Explorer/Services/Research/ResearchModel.swift:65`, `APGI-Explorer/Core/ScoreLabels.swift:33`. Research credentials and outbox have separate stores; decide withdrawal, deletion, retention and server-side responsibilities before enabling the feature. Privacy and consent approval and real-server acceptance remain outstanding. No security vulnerability is asserted solely from missing deployment context.
+- [ ] **Restore lint discipline** — `.swiftlint.yml:1`, `.swiftformat:1`, `APGI-Explorer/Core/ResearchOperationCatalog+Generated.swift:11`, `Tests/ExplorerCoreTests/FakeResearchServer.swift:39`. SwiftLint reported 109 errors and 163 warnings; generated code contributes many, alongside handwritten complexity and length issues. SwiftFormat reported 162 of 166 files need formatting. Agree on generator exclusions and format policy, then remediate in reviewable batches without hiding real violations.
+- [ ] **Validate file associations** — `APGI-Explorer/Info.plist:67`. The app declares itself an Editor and Owner for common JSON, CSV, PDF and PNG files; determine whether it actually supports opening these types and whether claiming ownership is appropriate. Removing the rejected opening-in-place flag fixes the immediate SDK error but does not validate document handling.
+- [ ] **Verify production dependencies outside this repository** — `docs/EXPLORER_AUDIT.md:13`, `contracts/research-privacy-review.json:1`, `.github/required-checks.json:1`. Earlier evidence records server-contract, consent, branch protection and distribution-account dependencies. Confirm current external state rather than assuming the historical report still applies.
+
+## P2 — maintainability and audit completion
+
+- [ ] **Complete the promised end-to-end audit** — `APGI-Explorer/`, `APGI-ExplorerTests/`, `Tests/`, `scripts/`, `contracts/`, `.github/`. Read every maintained source file and examine reachable call sites, tests, generated-code boundaries, configurations and deployment assumptions. Inventory unused code and duplicated logic before removing anything; distinguish generated and historical artifacts from dead code. Check dependency and action versions using authoritative current sources. Profile performance with representative data before changing algorithms.
+- [ ] **Reconcile documentation and older audit snapshots** — `docs/EXPLORER_AUDIT.md:1`, `README.md:1`. Historical sections contain superseded statements; mark snapshots clearly and ensure current claims are supported by current code and checks. This pass corrected target version, UI-test registration and deletion claims, but did not validate all documentation.
+- [ ] **Review temporary-directory fallback** — `APGI-Explorer/FileStorageManager.swift:27`. If durable storage cannot be created, the manager falls back to temporary storage. Decide whether backup/export operations should instead fail visibly to avoid a false durability expectation.
+- [ ] **Consider replacing the custom cryptographic implementation** — `APGI-Explorer/Core/PortableSHA256.swift:1`, `Package.swift:1`. This is not a confirmed defect. Assess platform support, dependency policy and test-vector coverage before any replacement, since hash compatibility is part of the pinned protocol.
+
+## Changes made in this pass
+
+- Removed `LSSupportsOpeningDocumentsInPlace = NO`, rejected by the installed macOS SDK when processing the app property list.
+- Renamed and accurately described the existing saved-profile deletion action; removed the separate unconfirmed privacy-policy action that used a new, unloaded manager. The incomplete deletion feature remains a P0 item.
+- Corrected privacy-policy claims about encryption, data deletion and transmission of diagnostics; corrected README claims about the deployment target and UI-test registration.
+- Set a daily follow-up automation to check for a newer, more capable model and, when available, request a fresh audit and a delta-only report. Availability and model selection depend on the scheduler's capabilities; a successful future audit is not yet evidence.
+
+## Verification
+
+- Python unit tests: 35 run, 4 skipped, passed.
+- Portable Swift package: 82 tests passed outside the sandbox.
+- Generated API check, Explorer contract/configuration gates, Core Data model check, validation profile, privacy draft and sealed contract pin: passed.
+- `git diff --check`: passed.
+- SwiftLint and SwiftFormat: failed on pre-existing repository-wide violations described above; no mass formatting was applied.
+- The first native build failed on the property-list setting; after its removal, the sandboxed retry was blocked by SwiftUI macro plugin execution. SwiftPM was similarly blocked by the sandbox/compiler cache. An outside-sandbox native run built and began passing tests but stalled at `PerformanceTests.testKeychainPerformance`; it has not produced a complete result. Re-run with a bounded test timeout and investigate the Keychain environment.
+- No signed distribution, visual UI, live server, performance benchmark, exhaustive dependency freshness, or full security audit was completed in this pass.
