@@ -8,7 +8,6 @@ import UniformTypeIdentifiers
 
 struct DataPrivacySettingsView: View {
   @AppStorage("privacyPolicyAccepted") private var privacyPolicyAccepted: Bool = false
-  @AppStorage("analyticsConsent") private var analyticsConsent: Bool = false
   @AppStorage("crashReportingConsent") private var crashReportingConsent: Bool = false
 
   @Environment(\.showTooltips) private var tooltipsEnabled
@@ -51,11 +50,15 @@ struct DataPrivacySettingsView: View {
             .font(.headline)
             .fontWeight(.semibold)
 
-          Toggle("Analytics Consent", isOn: self.$analyticsConsent)
-            .conditionalHelp("Consent to analytics data collection", when: tooltipsEnabled)
-
-          Toggle("Crash Reporting Consent", isOn: self.$crashReportingConsent)
-            .conditionalHelp("Consent to automatic crash reporting", when: tooltipsEnabled)
+          Toggle("Local Crash Reports", isOn: self.$crashReportingConsent)
+            .conditionalHelp("Store crash reports locally; this release does not transmit them", when: tooltipsEnabled)
+            .onChange(of: self.crashReportingConsent) { _, enabled in
+              if enabled {
+                CrashReportingManager.shared.enableCrashReporting()
+              } else {
+                CrashReportingManager.shared.disableCrashReporting()
+              }
+            }
         }
         .padding()
         .background(Color.gray.opacity(0.1))
@@ -72,13 +75,15 @@ struct DataPrivacySettingsView: View {
           }
           .buttonStyle(.bordered)
 
-          Button("Export My Data") {
-            self.showingDataExport = true
-          }
-          .buttonStyle(.bordered)
-          .disabled(self.isWorking)
+          #if os(macOS)
+            Button("Export My Data") {
+              self.showingDataExport = true
+            }
+            .buttonStyle(.bordered)
+            .disabled(self.isWorking)
+          #endif
 
-          Button("Delete Saved Profiles") {
+          Button("Delete Local Questionnaire Data") {
             self.showingDataDeletion = true
           }
           .buttonStyle(.borderedProminent)
@@ -107,14 +112,15 @@ struct DataPrivacySettingsView: View {
     } message: {
       Text("Export all your profile data in a portable format.")
     }
-    .alert("Delete Saved Profiles", isPresented: self.$showingDataDeletion) {
+    .alert("Delete Local Questionnaire Data", isPresented: self.$showingDataDeletion) {
       Button("Cancel", role: .cancel) {
       }
       Button("Delete", role: .destructive) {
         self.deleteAllData()
       }
     } message: {
-      Text("This deletes saved profiles and clears secure data and crash reports. Questionnaire sessions, backups, and exported files are not deleted. This action cannot be undone.")
+      Text("This deletes saved profiles, questionnaire sessions, app-created backups, secure data and crash reports. "
+        + "Exported files and app settings remain. Active questionnaires will close. This cannot be undone.")
     }
     .alert("Data & Privacy", isPresented: self.$showingOperationResult) {
       Button("OK", role: .cancel) {}
@@ -177,28 +183,25 @@ struct DataPrivacySettingsView: View {
 
   private func deleteAllData() {
     self.isWorking = true
+    PersistenceController.shared.beginPersonalDataDeletion()
+    NotificationCenter.default.post(name: .personalDataDeletionStarted, object: nil)
+    FileStorageManager.shared.beginPersonalDataDeletion()
     Task {
-      do {
-        let profiles = try await PersistenceController.shared.fetchProfiles()
-        for profile in profiles {
-          try await PersistenceController.shared.deleteProfile(profile)
-        }
-
-        try await SecurityManager.shared.clearAllSecureData()
-        CrashReportingManager.shared.clearCrashReports()
-
-        await MainActor.run {
-          self.operationMessage = "Saved profiles, secure data, and crash reports have been cleared. Questionnaire sessions, backups, and exported files remain."
-          self.showingOperationResult = true
-          self.isWorking = false
-        }
-      } catch {
-        await MainActor.run {
-          self.operationMessage = "Deletion failed: \(error.localizedDescription)"
-          self.showingOperationResult = true
-          self.isWorking = false
-        }
+      var failures: [String] = []
+      do { try await PersistenceController.shared.deletePersonalData() } catch { failures.append("Profiles and sessions: \(error.localizedDescription)") }
+      for key in ["savedQuizState", "lastActiveProfileID", "lastQuizDate", "totalQuizzesCompleted", "lastBackupDate"] {
+        UserDefaults.standard.removeObject(forKey: key)
       }
+      do { try FileStorageManager.shared.deletePersonalBackups() } catch { failures.append("Backups: \(error.localizedDescription)") }
+      do { try await SecurityManager.shared.clearAllSecureData() } catch { failures.append("Secure data: \(error.localizedDescription)") }
+      do { try CrashReportingManager.shared.deleteCrashReports() } catch { failures.append("Crash reports: \(error.localizedDescription)") }
+      PersistenceController.shared.endPersonalDataDeletion()
+      FileStorageManager.shared.endPersonalDataDeletion()
+      self.operationMessage = failures.isEmpty
+        ? "Local questionnaire data was deleted. Exported files and app settings remain."
+        : "Deletion was incomplete; some data may remain. \(failures.joined(separator: "; "))"
+      self.showingOperationResult = true
+      self.isWorking = false
     }
   }
 }

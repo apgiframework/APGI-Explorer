@@ -478,6 +478,18 @@ private struct StateLikelihoodCard: View {
 struct APGIRadarChart: View {
   let profile: APGIProfile
 
+  static func safeChartSize(_ size: CGSize) -> CGSize {
+    CGSize(
+      width: size.width.isFinite ? max(0, size.width) : 0,
+      height: size.height.isFinite ? max(0, size.height) : 0
+    )
+  }
+
+  static func radius(for size: CGSize) -> CGFloat {
+    let safeSize = safeChartSize(size)
+    return max(0, min(safeSize.width, safeSize.height) / 2 - 20)
+  }
+
   private var normalizedValues: [Double] {
     [
       self.profile.epsilon, self.profile.precision, self.profile.threshold,
@@ -503,8 +515,9 @@ struct APGIRadarChart: View {
 
   var body: some View {
     GeometryReader { geometry in
-      let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
-      let radius = min(geometry.size.width, geometry.size.height) / 2 - 20
+      let size = Self.safeChartSize(geometry.size)
+      let center = CGPoint(x: size.width / 2, y: size.height / 2)
+      let radius = Self.radius(for: size)
       let axisAngles = self.makeAxisAngles(count: self.normalizedValues.count)
       let radarPoints = self.makeRadarPoints(
         center: center,
@@ -541,8 +554,8 @@ struct APGIRadarChart: View {
           .stroke(Color.blue, lineWidth: 2)
 
         Text(ScoreLabels.reactivity).position(x: center.x, y: 15)
-        Text(ScoreLabels.prioritisation).position(x: geometry.size.width - 15, y: center.y)
-        Text(ScoreLabels.threshold).position(x: center.x, y: geometry.size.height - 15)
+        Text(ScoreLabels.prioritisation).position(x: size.width - 15, y: center.y)
+        Text(ScoreLabels.threshold).position(x: center.x, y: size.height - 15)
         Text(ScoreLabels.bodySignal).position(x: 15, y: center.y)
       }
     }

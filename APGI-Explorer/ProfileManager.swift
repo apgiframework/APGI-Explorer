@@ -30,12 +30,20 @@ class ProfileManager: ObservableObject {
     private let log = OSLog(subsystem: "com.lesoto.APGI-Explorer", category: "ProfileManager")
 
     private var cancellables = Set<AnyCancellable>()
+    private var dataGeneration = 0
 
     enum ProfileError: Error {
         case invalidData
     }
 
     init() {
+        NotificationCenter.default.publisher(for: .personalDataDeletionStarted)
+            .sink { [weak self] _ in
+                self?.dataGeneration += 1
+                self?.profiles.removeAll()
+                self?.currentProfile = nil
+            }
+            .store(in: &cancellables)
         Task {
             await self.loadProfiles()
             await self.restoreLastActiveProfile()
@@ -45,13 +53,15 @@ class ProfileManager: ObservableObject {
     // MARK: - Loading
 
     func loadProfiles() async {
+        let generation = dataGeneration
         self.isLoading = true
         self.error = nil
 
         do {
-            self.profiles = try await self.persistence.fetchProfiles(
+            let loadedProfiles = try await self.persistence.fetchProfiles(
                 sortBy: self.sortOption, ascending: self.sortAscending
             )
+            if generation == dataGeneration { self.profiles = loadedProfiles }
         } catch {
             self.error = error
         }
@@ -60,10 +70,12 @@ class ProfileManager: ObservableObject {
     }
 
     func restoreLastActiveProfile() async {
+        let generation = dataGeneration
         guard let lastID = userDefaults.lastActiveProfileID else { return }
 
         do {
-            self.currentProfile = try await self.persistence.fetchProfile(id: lastID)
+            let profile = try await self.persistence.fetchProfile(id: lastID)
+            if generation == dataGeneration { self.currentProfile = profile }
         } catch {
             os_log(
                 "Failed to restore last profile: %{public}@", log: self.log, type: .error,
@@ -75,6 +87,7 @@ class ProfileManager: ObservableObject {
     // MARK: - CRUD Operations
 
     func createProfile(name: String, results: [String: Int]) async throws -> QuizProfile {
+        let generation = dataGeneration
         // CRIT-001 Fix: Validate input parameters
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw AppError.invalidParameters
@@ -106,6 +119,7 @@ class ProfileManager: ObservableObject {
         do {
             try await self.persistence.saveProfile(profile)
             await self.loadProfiles()
+            guard generation == dataGeneration else { throw CancellationError() }
 
             self.currentProfile = profile
             self.userDefaults.lastActiveProfileID = profile.id
@@ -127,6 +141,8 @@ class ProfileManager: ObservableObject {
             }
 
             return profile
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             // CRIT-001 Fix: Provide better error handling
             throw AppError.profileGenerationFailed
@@ -226,22 +242,6 @@ class ProfileManager: ObservableObject {
         return fileURL
     }
 
-    func deleteAllUserData() async throws {
-        // Delete all profiles
-        for profile in self.profiles {
-            try await self.deleteProfile(profile)
-        }
-
-        // Clear user defaults
-        UserDefaults.standard.removeObject(forKey: "lastActiveProfileID")
-        UserDefaults.standard.removeObject(forKey: "totalQuizzesCompleted")
-        UserDefaults.standard.removeObject(forKey: "lastQuizDate")
-
-        // Clear other user data
-        self.currentProfile = nil
-        self.profiles.removeAll()
-    }
-
     private func getAppVersion() -> String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
     }
@@ -275,7 +275,11 @@ class ProfileManager: ObservableObject {
             updatedProfile.dateModified = Date()
 
             if self.userDefaults.autoSaveEnabled {
-                try? await self.persistence.saveProfile(updatedProfile)
+                do {
+                    try await self.persistence.saveProfile(updatedProfile)
+                } catch {
+                    self.error = error
+                }
             }
         }
     }

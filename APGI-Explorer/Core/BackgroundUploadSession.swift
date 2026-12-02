@@ -1,7 +1,7 @@
 #if canImport(Darwin)
 import Foundation
 
-nonisolated enum BackgroundUploadError: Error, Equatable { case noResponse, bodyUnavailable }
+nonisolated enum BackgroundUploadError: Error, Equatable { case noResponse, bodyUnavailable, sessionUnavailable }
 
 /// Sends operations through a URLSession *background* configuration so uploads continue
 /// and are recovered after relaunch. Background sessions only support file-backed upload
@@ -14,7 +14,7 @@ nonisolated enum BackgroundUploadError: Error, Equatable { case noResponse, body
 nonisolated final class BackgroundUploadSession: NSObject, OperationSending, URLSessionDataDelegate, @unchecked Sendable {
   private let builder: APIRequestBuilder
   private let lock = NSLock()
-  private var session: URLSession!
+  private var session: URLSession?
   private var waiting: [Int: CheckedContinuation<(Data, URLResponse), Error>] = [:]
   private var received: [Int: Data] = [:]
   private let redirectGuard = RedirectRejectingDelegate()
@@ -30,6 +30,7 @@ nonisolated final class BackgroundUploadSession: NSObject, OperationSending, URL
   }
 
   func send(_ operation: APIOperation, request: APIRequest, authentication: APIAuthentication) async throws -> APIJSONValue {
+    guard let session else { throw BackgroundUploadError.sessionUnavailable }
     var urlRequest = try builder.urlRequest(for: operation, request: request, authentication: authentication)
     guard let body = urlRequest.httpBody else { throw BackgroundUploadError.bodyUnavailable }
     urlRequest.httpBody = nil

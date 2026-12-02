@@ -7,15 +7,21 @@ import XCTest
 final class TypedSchemaTests: XCTestCase {
   typealias Schema = ExplorerResearchSchema
 
+  struct Call {
+    let id: String
+    let request: APIRequest
+    let authentication: APIAuthentication
+  }
+
   /// Replies with canned JSON and records what was sent.
   final class StubSender: OperationSending, @unchecked Sendable {
     private let lock = NSLock()
-    private var log: [(id: String, request: APIRequest, authentication: APIAuthentication)] = []
+    private var log: [Call] = []
     let reply: APIJSONValue
     init(reply: APIJSONValue) { self.reply = reply }
-    var calls: [(id: String, request: APIRequest, authentication: APIAuthentication)] { lock.withLock { log } }
+    var calls: [Call] { lock.withLock { log } }
     func send(_ operation: APIOperation, request: APIRequest, authentication: APIAuthentication) async throws -> APIJSONValue {
-      lock.withLock { log.append((operation.id, request, authentication)) }
+      lock.withLock { log.append(Call(id: operation.id, request: request, authentication: authentication)) }
       return reply
     }
   }

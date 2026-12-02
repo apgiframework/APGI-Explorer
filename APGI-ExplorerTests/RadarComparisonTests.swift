@@ -4,6 +4,22 @@ import XCTest
 
 @MainActor
 final class RadarComparisonTests: XCTestCase {
+  func testResultsRadarRadiusStaysFiniteAndNonnegative() {
+    let cases: [(CGSize, CGFloat)] = [
+      (CGSize(width: 0, height: 0), 0),
+      (CGSize(width: 20, height: 80), 0),
+      (CGSize(width: -10, height: 80), 0),
+      (CGSize(width: CGFloat.infinity, height: 80), 0),
+      (CGSize(width: 80, height: CGFloat.nan), 0),
+      (CGSize(width: 200, height: 100), 30)
+    ]
+    for (size, expected) in cases {
+      let radius = APGIRadarChart.radius(for: size)
+      XCTAssertTrue(radius.isFinite)
+      XCTAssertEqual(radius, expected)
+    }
+  }
+
   func testZeroAndFullScoresShareTheGridCenterAndRadius() {
     let geometry = RadarComparisonGeometry(size: CGSize(width: 860, height: 344))
     for axis in 0..<4 {

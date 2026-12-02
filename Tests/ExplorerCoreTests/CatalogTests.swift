@@ -50,13 +50,15 @@ final class CatalogTests: XCTestCase {
 
   func testAuthenticationIsExplicitAndOnlySentWhenRequired() throws {
     let builder = try APIRequestBuilder(baseURL: base)
-    let secured = try XCTUnwrap(APGIOperations.all.first { $0.requiresAuthentication && $0.parameters.isEmpty && $0.body == .none && $0.method == .get })
+    let secured = try XCTUnwrap(APGIOperations.all
+      .first { $0.requiresAuthentication && $0.parameters.isEmpty && $0.body == .none && $0.method == .get })
     XCTAssertThrowsError(try builder.urlRequest(for: secured, request: APIRequest(), authentication: .none)) {
       XCTAssertEqual($0 as? APITransportError, .authenticationRequired)
     }
     let request = try builder.urlRequest(for: secured, request: APIRequest(), authentication: .bearer("tok"))
     XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer tok")
-    let publicOp = try XCTUnwrap(APGIOperations.all.first { !$0.requiresAuthentication && $0.parameters.isEmpty && $0.body == .none && $0.method == .get })
+    let publicOp = try XCTUnwrap(APGIOperations.all
+      .first { !$0.requiresAuthentication && $0.parameters.isEmpty && $0.body == .none && $0.method == .get })
     let anonymous = try builder.urlRequest(for: publicOp, request: APIRequest(), authentication: .bearer("tok"))
     XCTAssertNil(anonymous.value(forHTTPHeaderField: "Authorization"), "credentials must not leak to public operations")
   }
@@ -68,14 +70,22 @@ final class CatalogTests: XCTestCase {
     XCTAssertThrowsError(try builder.urlRequest(for: withPath, request: APIRequest(), authentication: .bearer("t")))
     XCTAssertThrowsError(try builder.urlRequest(for: withPath, request: APIRequest(pathParameters: [name: "../x"]), authentication: .bearer("t")))
     XCTAssertThrowsError(try builder.urlRequest(for: withPath, request: APIRequest(pathParameters: [name: "a/b"]), authentication: .bearer("t")))
-    XCTAssertThrowsError(try builder.urlRequest(for: withPath, request: APIRequest(pathParameters: [name: "ok", "extra": "1"]), authentication: .bearer("t")))
-    XCTAssertThrowsError(try builder.urlRequest(for: withPath, request: APIRequest(pathParameters: [name: "ok"], body: .null), authentication: .bearer("t")))
+    XCTAssertThrowsError(try builder.urlRequest(for: withPath, request: APIRequest(pathParameters: [name: "ok", "extra": "1"]),
+                                                authentication: .bearer("t")))
+    XCTAssertThrowsError(try builder.urlRequest(for: withPath, request: APIRequest(pathParameters: [name: "ok"], body: .null),
+                                                authentication: .bearer("t")))
     let url = try builder.urlRequest(for: withPath, request: APIRequest(pathParameters: [name: "abc 1"]), authentication: .bearer("t")).url
     XCTAssertEqual(url?.host, "api.example.test")
     XCTAssertTrue(url?.absoluteString.contains("abc%201") ?? false)
     let needsBody = try XCTUnwrap(APGIOperations.all.first { $0.body == .required })
     var request = APIRequest()
-    for p in needsBody.parameters where p.required { if p.location == .path { request.pathParameters[p.name] = "1" } else if p.location == .query { request.query[p.name] = "1" } }
+    for parameter in needsBody.parameters where parameter.required {
+      if parameter.location == .path {
+        request.pathParameters[parameter.name] = "1"
+      } else if parameter.location == .query {
+        request.query[parameter.name] = "1"
+      }
+    }
     XCTAssertThrowsError(try builder.urlRequest(for: needsBody, request: request, authentication: .bearer("t"))) {
       XCTAssertEqual($0 as? APITransportError, .bodyRequired)
     }
@@ -88,19 +98,30 @@ final class CatalogTests: XCTestCase {
   func testRedirectsAreRefusedAndStatusesChecked() throws {
     let builder = try APIRequestBuilder(baseURL: base)
     let op = try operation("get_meta_v1_meta_get")
-    func response(_ status: Int, host: String = "api.example.test") -> HTTPURLResponse {
-      HTTPURLResponse(url: URL(string: "https://\(host)/v1/meta")!, statusCode: status, httpVersion: nil, headerFields: nil)!
+    func response(_ status: Int, host: String = "api.example.test") throws -> HTTPURLResponse {
+      let url = try XCTUnwrap(URL(string: "https://\(host)/v1/meta"))
+      return try XCTUnwrap(HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil))
     }
-    XCTAssertThrowsError(try builder.interpret(op, data: Data(), response: response(307))) { XCTAssertEqual($0 as? APITransportError, .redirectRejected(307)) }
-    XCTAssertThrowsError(try builder.interpret(op, data: Data(), response: response(500))) { XCTAssertEqual($0 as? APITransportError, .http(500)) }
-    XCTAssertThrowsError(try builder.interpret(op, data: Data("{}".utf8), response: response(200, host: "evil.test"))) { XCTAssertEqual($0 as? APITransportError, .unexpectedHost) }
-    XCTAssertEqual(try builder.interpret(op, data: Data(#"{"a":1}"#.utf8), response: response(200)), .object(["a": .integer(1)]))
+    let redirected = try response(307)
+    let failed = try response(500)
+    let wrongHost = try response(200, host: "evil.test")
+    let success = try response(200)
+    XCTAssertThrowsError(try builder.interpret(op, data: Data(), response: redirected)) {
+      XCTAssertEqual($0 as? APITransportError, .redirectRejected(307))
+    }
+    XCTAssertThrowsError(try builder.interpret(op, data: Data(), response: failed)) {
+      XCTAssertEqual($0 as? APITransportError, .http(500))
+    }
+    XCTAssertThrowsError(try builder.interpret(op, data: Data("{}".utf8), response: wrongHost)) {
+      XCTAssertEqual($0 as? APITransportError, .unexpectedHost)
+    }
+    XCTAssertEqual(try builder.interpret(op, data: Data(#"{"a":1}"#.utf8), response: success), .object(["a": .integer(1)]))
 
     let delegate = RedirectRejectingDelegate()
     let session = URLSession(configuration: .ephemeral)
     let task = session.dataTask(with: URL(string: "https://api.example.test/x")!)
     var forwarded: URLRequest? = URLRequest(url: URL(string: "https://evil.test")!)
-    delegate.urlSession(session, task: task, willPerformHTTPRedirection: response(302),
+    delegate.urlSession(session, task: task, willPerformHTTPRedirection: try response(302),
                         newRequest: URLRequest(url: URL(string: "https://evil.test")!)) { forwarded = $0 }
     XCTAssertNil(forwarded)
   }

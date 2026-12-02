@@ -7,10 +7,9 @@ import XCTest
 /// test command in `.github/workflows/ci.yml` on macOS before merging.
 @MainActor
 final class ResearchNativeTests: XCTestCase {
-  private var directory: URL!
+  private let directory = FileManager.default.temporaryDirectory.appendingPathComponent("outbox-\(UUID().uuidString)")
 
   override func setUpWithError() throws {
-    directory = FileManager.default.temporaryDirectory.appendingPathComponent("outbox-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
   }
 
@@ -158,7 +157,7 @@ final class ResearchNativeTests: XCTestCase {
     other = PendingEventRecord(eventKey: other.eventKey, sessionID: "s1", seqNo: 0, payload: Data("x".utf8),
                                payloadDigest: PortableSHA256.hexDigest("x"), state: .pending, attemptCount: 0,
                                nextAttemptAt: nil, createdAt: Date(), verifiedAt: nil)
-    do { _ = try await store.insertIfAbsent(other); XCTFail() } catch {
+    do { _ = try await store.insertIfAbsent(other); XCTFail("Unexpected result in \(#function)") } catch {
       XCTAssertEqual(error as? OutboxError, .conflictingPayload(seqNo: 0))
     }
   }

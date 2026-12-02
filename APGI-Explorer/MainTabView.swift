@@ -9,11 +9,11 @@ struct MainTabView: View {
   var body: some View {
     TabView {
       NavigationStack {
-        ContentView()
+        QuizView()
           .appNavigationActions()
       }
       .tabItem {
-        Label("Home", systemImage: "house.fill")
+        Label("Quiz", systemImage: "checklist")
       }
 
       NavigationStack {

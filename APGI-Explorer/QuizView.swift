@@ -13,6 +13,7 @@ struct QuizView: View {
   @State private var handoffActivity: NSUserActivity?
   @State private var isPaused = false
   @State private var draftSaveError: String?
+  @State private var sessionDeleted = false
 
   private let savedQuizKey = "savedQuizState"
 
@@ -27,6 +28,11 @@ struct QuizView: View {
         self.loadQuizState()
         self.quizModel.presentQuestion(at: self.currentQuestionIndex)
         self.setupHandoffActivity()
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .personalDataDeletionStarted)) { _ in
+        self.sessionDeleted = true
+        self.handoffActivity?.invalidate()
+        self.handoffActivity = nil
       }
       .onDisappear {
         self.saveQuizState()
@@ -74,7 +80,10 @@ struct QuizView: View {
 
   @ViewBuilder
   private var mainContent: some View {
-    if self.isPaused {
+    if self.sessionDeleted {
+      Text("This questionnaire was closed because local data was deleted. Start a new questionnaire to continue.")
+        .padding()
+    } else if self.isPaused {
       self.pausedContent
     } else {
       self.quizContent
@@ -83,6 +92,24 @@ struct QuizView: View {
 
   private var quizContent: some View {
     VStack(spacing: 0) {
+      HStack(spacing: 10) {
+        Image("APGILogo")
+          .resizable()
+          .scaledToFit()
+          .frame(width: 42, height: 42)
+          .clipShape(RoundedRectangle(cornerRadius: 8))
+          .accessibilityLabel("APGI logo")
+        VStack(alignment: .leading, spacing: 2) {
+          Text("APGI Explorer")
+            .font(.headline)
+          Text("Exploratory self-report, not a diagnostic test.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal)
+      .padding(.top, 8)
       self.progressBarSection
       self.progressTextSection
 
@@ -239,6 +266,7 @@ struct QuizView: View {
   }
 
   private func saveQuizState() {
+    guard !sessionDeleted else { return }
     do {
       let state = quizModel.snapshot(at: currentQuestionIndex)
       let data = try JSONEncoder().encode(state)
@@ -278,6 +306,10 @@ struct QuizView: View {
     default: ""
     }
   }
+}
+
+extension Notification.Name {
+  static let personalDataDeletionStarted = Notification.Name("personalDataDeletionStarted")
 }
 
 private var toolTipBackground: Color {

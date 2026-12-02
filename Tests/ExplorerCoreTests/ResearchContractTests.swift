@@ -21,15 +21,27 @@ final class ResearchContractTests: XCTestCase {
     items[0] = .object(first)
     var tampered = root
     tampered["items"] = .array(items)
-    XCTAssertThrowsError(try ResearchBankValidator.validate(try encode(tampered), expectedInstrumentID: "apgi-explorer-35", pinnedSHA256: ResearchPins.bankSHA256)) {
+    XCTAssertThrowsError(try ResearchBankValidator.validate(
+      try encode(tampered),
+      expectedInstrumentID: "apgi-explorer-35",
+      pinnedSHA256: ResearchPins.bankSHA256
+    )) {
       XCTAssertEqual($0 as? ResearchContractError, .hashMismatch)
     }
     XCTAssertThrowsError(try ResearchBankValidator.validate(try bankData(), expectedInstrumentID: "other", pinnedSHA256: ResearchPins.bankSHA256)) {
       XCTAssertEqual($0 as? ResearchContractError, .wrongInstrument)
     }
     root.removeValue(forKey: "sha256")
-    XCTAssertThrowsError(try ResearchBankValidator.validate(try encode(root), expectedInstrumentID: "apgi-explorer-35", pinnedSHA256: ResearchPins.bankSHA256))
-    XCTAssertThrowsError(try ResearchBankValidator.validate(Data("[]".utf8), expectedInstrumentID: "apgi-explorer-35", pinnedSHA256: ResearchPins.bankSHA256))
+    XCTAssertThrowsError(try ResearchBankValidator.validate(
+      try encode(root),
+      expectedInstrumentID: "apgi-explorer-35",
+      pinnedSHA256: ResearchPins.bankSHA256
+    ))
+    XCTAssertThrowsError(try ResearchBankValidator.validate(
+      Data("[]".utf8),
+      expectedInstrumentID: "apgi-explorer-35",
+      pinnedSHA256: ResearchPins.bankSHA256
+    ))
   }
 
   func testStructuralRulesWithRecomputedHash() throws {
@@ -60,9 +72,9 @@ final class ResearchContractTests: XCTestCase {
 
   func testConsentValidationRejections() throws {
     let good = try XCTUnwrap(Fixture.json("consent-texts-approved-for-test").array)
-    func mutate(_ index: Int, _ key: String, _ value: APIJSONValue) -> APIJSONValue {
+    func mutate(_ index: Int, _ key: String, _ value: APIJSONValue) throws -> APIJSONValue {
       var copy = good
-      var object = copy[index].object!
+      var object = try XCTUnwrap(copy[index].object)
       object[key] = value
       copy[index] = .object(object)
       return .array(copy)
@@ -73,7 +85,8 @@ final class ResearchContractTests: XCTestCase {
     XCTAssertThrowsError(try ResearchConsentValidator.validate(mutate(0, "version", .string("")), expectedPurposes: purposes, locale: "en"))
     XCTAssertThrowsError(try ResearchConsentValidator.validate(.array(Array(good.dropLast())), expectedPurposes: purposes, locale: "en"))
     XCTAssertThrowsError(try ResearchConsentValidator.validate(.array(good), expectedPurposes: ["a", "b", "c"], locale: "en"))
-    XCTAssertThrowsError(try ResearchConsentValidator.validate(mutate(1, "consent_type", good[0].object!["consent_type"]!), expectedPurposes: purposes, locale: "en"))
+    let firstType = try XCTUnwrap(try XCTUnwrap(good[0].object)["consent_type"])
+    XCTAssertThrowsError(try ResearchConsentValidator.validate(mutate(1, "consent_type", firstType), expectedPurposes: purposes, locale: "en"))
   }
 
   private final class FakeClock: MonotonicMicrosecondClock, @unchecked Sendable {
@@ -85,10 +98,19 @@ final class ResearchContractTests: XCTestCase {
   func testRecorderUsesOnlyBankItemsAndIsMonotonic() async throws {
     let bank = try ResearchBankValidator.validate(try bankData(), expectedInstrumentID: "apgi-explorer-35", pinnedSHA256: ResearchPins.bankSHA256)
     let recorder = ResearchRecorder(bank: bank, clock: FakeClock())
-    do { try await recorder.present(itemID: 99); XCTFail() } catch { XCTAssertEqual(error as? ResearchContractError, .unknownItem(99)) }
-    do { _ = try await recorder.record(itemID: 1, value: 2); XCTFail() } catch { XCTAssertEqual(error as? ResearchContractError, .itemNotPresented(1)) }
+    do { try await recorder.present(itemID: 99); XCTFail("Unexpected result in \(#function)") } catch { XCTAssertEqual(
+      error as? ResearchContractError,
+      .unknownItem(99)
+    ) }
+    do { _ = try await recorder.record(itemID: 1, value: 2); XCTFail("Unexpected result in \(#function)") } catch { XCTAssertEqual(
+      error as? ResearchContractError,
+      .itemNotPresented(1)
+    ) }
     try await recorder.present(itemID: 1)
-    do { _ = try await recorder.record(itemID: 1, value: 5); XCTFail() } catch { XCTAssertEqual(error as? ResearchContractError, .invalidValue(5)) }
+    do { _ = try await recorder.record(itemID: 1, value: 5); XCTFail("Unexpected result in \(#function)") } catch { XCTAssertEqual(
+      error as? ResearchContractError,
+      .invalidValue(5)
+    ) }
     let first = try await recorder.record(itemID: 1, value: 2)
     XCTAssertEqual(first?.seqNo, 0)
     XCTAssertEqual(first?.provenance, .research(bankSHA256: bank.sha256))
@@ -108,7 +130,8 @@ final class ResearchContractTests: XCTestCase {
     let allowlist = try ScoreAllowlist(response: try Fixture.json("score-allowlist"))
     XCTAssertEqual(allowlist.labelsByField.count, 4)
     let good: APIJSONValue = .object(["scores": .object([
-      "reported_attentional_threshold": .number(37.5), "reported_reactivity_to_the_unexpected": .integer(50)])])
+      "reported_attentional_threshold": .number(37.5), "reported_reactivity_to_the_unexpected": .integer(50)
+    ])])
     XCTAssertEqual(try allowlist.decode(scores: good).map(\.label), [ScoreLabels.reactivity, ScoreLabels.threshold])
     func bad(_ scores: [String: APIJSONValue]) { XCTAssertThrowsError(try allowlist.decode(scores: .object(["scores": .object(scores)]))) }
     bad(["interactions": .number(1)])
@@ -116,7 +139,10 @@ final class ResearchContractTests: XCTestCase {
     bad(["reported_attentional_threshold": .null])
     bad(["reported_attentional_threshold": .number(.infinity)])
     bad([:])
-    XCTAssertThrowsError(try ScoreAllowlist(response: .object(["fields": .array([.object(["field": .string("x"), "label": .string("Somatic Bias (β)")])])])))
+    XCTAssertThrowsError(try ScoreAllowlist(response: .object(["fields": .array([.object([
+      "field": .string("x"),
+      "label": .string("Somatic Bias (β)")
+    ])])])))
     XCTAssertThrowsError(try ScoreAllowlist(response: .object(["fields": .array([])])))
   }
 

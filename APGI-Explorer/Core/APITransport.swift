@@ -65,28 +65,7 @@ nonisolated struct APIRequestBuilder: Sendable {
 
   func urlRequest(for operation: APIOperation, request: APIRequest,
                   authentication: APIAuthentication) throws -> URLRequest {
-    if operation.requiresAuthentication, case .none = authentication {
-      throw APITransportError.authenticationRequired
-    }
-    let declared = Dictionary(uniqueKeysWithValues: operation.parameters.map { ("\($0.location.rawValue):\($0.name)", $0) })
-    for name in request.pathParameters.keys where declared["path:\(name)"] == nil { throw APITransportError.unexpectedParameter(name) }
-    for name in request.query.keys where declared["query:\(name)"] == nil { throw APITransportError.unexpectedParameter(name) }
-    for name in request.headers.keys where declared["header:\(name)"] == nil { throw APITransportError.unexpectedParameter(name) }
-    for parameter in operation.parameters where parameter.required {
-      let supplied: Bool
-      switch parameter.location {
-      case .path: supplied = request.pathParameters[parameter.name] != nil
-      case .query: supplied = request.query[parameter.name] != nil
-      case .header: supplied = request.headers[parameter.name] != nil
-      case .cookie: supplied = false
-      }
-      guard supplied else { throw APITransportError.missingParameter(parameter.name) }
-    }
-    switch (operation.body, request.body) {
-    case (.required, nil): throw APITransportError.bodyRequired
-    case (.none, .some): throw APITransportError.bodyNotAllowed
-    default: break
-    }
+    try validate(operation: operation, request: request, authentication: authentication)
 
     var path = operation.path
     for (name, value) in request.pathParameters {
@@ -120,6 +99,32 @@ nonisolated struct APIRequestBuilder: Sendable {
       urlRequest.httpBody = try JSONEncoder().encode(body)
     }
     return urlRequest
+  }
+
+  private func validate(operation: APIOperation, request: APIRequest, authentication: APIAuthentication) throws {
+    if operation.requiresAuthentication, case .none = authentication {
+      throw APITransportError.authenticationRequired
+    }
+    let declared = Dictionary(uniqueKeysWithValues: operation.parameters.map { ("\($0.location.rawValue):\($0.name)", $0) })
+    for name in request.pathParameters.keys where declared["path:\(name)"] == nil { throw APITransportError.unexpectedParameter(name) }
+    for name in request.query.keys where declared["query:\(name)"] == nil { throw APITransportError.unexpectedParameter(name) }
+    for name in request.headers.keys where declared["header:\(name)"] == nil { throw APITransportError.unexpectedParameter(name) }
+    for parameter in operation.parameters where parameter.required {
+      let supplied: Bool
+      switch parameter.location {
+      case .path: supplied = request.pathParameters[parameter.name] != nil
+      case .query: supplied = request.query[parameter.name] != nil
+      case .header: supplied = request.headers[parameter.name] != nil
+      case .cookie: supplied = false
+      }
+      guard supplied else { throw APITransportError.missingParameter(parameter.name) }
+    }
+    switch (operation.body, request.body) {
+    case (.required, nil): throw APITransportError.bodyRequired
+    case (.none, .some): throw APITransportError.bodyNotAllowed
+    default: break
+    }
+
   }
 
   /// Interprets a response; any redirect or non-success status is an error and keeps no payload.

@@ -41,7 +41,7 @@ final class UploadVectorTests: XCTestCase {
       let seq = try XCTUnwrap(fields["seq_no"]?.int)
       let payload = try XCTUnwrap(fields["payload"])
       let bytes = try CanonicalJSON.bytes(payload)
-      XCTAssertEqual(String(decoding: bytes, as: UTF8.self), fields["canonical"]?.string, "seq \(seq)")
+      XCTAssertEqual(String(bytes: bytes, encoding: .utf8), fields["canonical"]?.string, "seq \(seq)")
       XCTAssertEqual(PortableSHA256.hexDigest(bytes), fields["payload_sha256"]?.string, "seq \(seq)")
       XCTAssertEqual(EventKey.make(sessionID: sessionID, seqNo: seq), fields["event_id"]?.string, "seq \(seq)")
     }

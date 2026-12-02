@@ -36,6 +36,8 @@ final class FakeResearchServer: OperationSending, @unchecked Sendable {
 
   var storedSeqNos: [Int] { lock.withLock { stored.map(\.seqNo).sorted() } }
 
+  // The fixture routes the complete simulated API in one switch.
+  // swiftlint:disable:next cyclomatic_complexity
   func send(_ operation: APIOperation, request: APIRequest, authentication: APIAuthentication) async throws -> APIJSONValue {
     let body = request.body?.object
     return try lock.withLock { () throws -> APIJSONValue in
@@ -48,10 +50,13 @@ final class FakeResearchServer: OperationSending, @unchecked Sendable {
           "research_enabled": .bool(researchEnabled), "paid_products_enabled": .bool(false), "validation_results": .bool(false),
           "instrument": .object(["instrument_id": .string(ResearchPins.instrumentID), "bank_version": .string("1.0.0"),
                                  "sha256": .string(bankSHA256), "item_count": .integer(35)]),
-          "consent_purposes": .array(texts.map { text in
-            let t = text.object!
-            return .object(["consent_type": t["consent_type"]!, "version": t["version"]!, "status": t["status"]!,
-                            "required_for_research": t["required_for_research"]!])
+          "consent_purposes": .array(try texts.map { text in
+            guard let fields = text.object, let type = fields["consent_type"], let version = fields["version"],
+                  let status = fields["status"], let required = fields["required_for_research"] else {
+              throw CocoaError(.coderInvalidValue)
+            }
+            return .object(["consent_type": type, "version": version, "status": status,
+                            "required_for_research": required])
           }),
           "study_id": .string("study-1"), "battery_id": .string("battery-1")])
       case "list_consent_texts_v1_consent_texts_get": return .array(texts)
@@ -83,8 +88,8 @@ final class FakeResearchServer: OperationSending, @unchecked Sendable {
         guard granted.isSuperset(of: ["product_use", "research_participation"]) else { throw APITransportError.http(403) }
         var acks: [APIJSONValue] = []
         for event in body?["events"]?.array ?? [] {
-          guard let e = event.object, let id = e["event_id"]?.string, let seq = e["seq_no"]?.int,
-                let digest = e["payload_sha256"]?.string, let payload = e["payload"] else { throw APITransportError.http(422) }
+          guard let fields = event.object, let id = fields["event_id"]?.string, let seq = fields["seq_no"]?.int,
+                let digest = fields["payload_sha256"]?.string, let payload = fields["payload"] else { throw APITransportError.http(422) }
           guard try CanonicalJSON.sha256Hex(payload) == digest else { throw APITransportError.http(422) }
           if let existing = stored.first(where: { $0.eventID == id || $0.seqNo == seq }) {
             guard existing.eventID == id, existing.seqNo == seq, existing.digest == digest else { throw APITransportError.http(409) }
@@ -105,15 +110,19 @@ final class FakeResearchServer: OperationSending, @unchecked Sendable {
           if let item = event.payload.object?["item_id"]?.int, let value = event.payload.object?["value"]?.int { latest[item] = value }
         }
         guard latest.count == 35 else { throw APITransportError.http(409) }
-        func mean(_ ids: ClosedRange<Int>) -> Double {
+        func mean(_ ids: ClosedRange<Int>) throws -> Double {
           let ordinal = ids.filter { $0 != 7 && $0 != 9 }
-          return ordinal.reduce(0.0) { $0 + (Double(latest[$1]!) - 0.5) * 25 } / Double(ordinal.count)
+          let total = try ordinal.reduce(0.0) { partial, item in
+            guard let value = latest[item] else { throw APITransportError.http(409) }
+            return partial + (Double(value) - 0.5) * 25
+          }
+          return total / Double(ordinal.count)
         }
         return .object(["scores": .object([
-          "reported_reactivity_to_the_unexpected": .number(mean(1...5)),
-          "reported_information_prioritisation": .number(mean(6...10)),
-          "reported_attentional_threshold": .number(mean(11...15)),
-          "reported_body_signal_attention": .number(mean(16...20))])])
+          "reported_reactivity_to_the_unexpected": .number(try mean(1...5)),
+          "reported_information_prioritisation": .number(try mean(6...10)),
+          "reported_attentional_threshold": .number(try mean(11...15)),
+          "reported_body_signal_attention": .number(try mean(16...20))])])
       default:
         throw APITransportError.http(404)
       }

@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 100;
+	objectVersion = 110;
 	objects = {
 
 /* Begin PBXContainerItemProxy section */
@@ -201,7 +201,7 @@
 			);
 			mainGroup = E98601CA2EF9044F001602F7;
 			minimizedProjectReferenceProxies = 1;
-			preferredProjectObjectVersion = 100;
+			preferredProjectObjectVersion = 110;
 			productRefGroup = E98601D42EF9044F001602F7 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";

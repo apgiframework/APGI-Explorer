@@ -36,12 +36,14 @@ nonisolated enum CanonicalJSON {
       out += "]"
     case .object(let members):
       out += "{"
-      let keys = members.keys.sorted { Array($0.unicodeScalars.map(\.value)).lexicographicallyPrecedes(Array($1.unicodeScalars.map(\.value))) }
-      for (index, key) in keys.enumerated() {
+      let pairs = members.sorted {
+        Array($0.key.unicodeScalars.map(\.value)).lexicographicallyPrecedes(Array($1.key.unicodeScalars.map(\.value)))
+      }
+      for (index, pair) in pairs.enumerated() {
         if index > 0 { out += "," }
-        writeString(key, into: &out)
+        writeString(pair.key, into: &out)
         out += ":"
-        try write(members[key]!, into: &out)
+        try write(pair.value, into: &out)
       }
       out += "}"
     }

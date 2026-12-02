@@ -57,14 +57,8 @@ struct SettingsView: View {
       DataPrivacySettingsView()
     case .notifications:
       NotificationsSettingsView()
-    case .windowManagement:
-      WindowManagementSettingsView()
     case .exportBackup:
       ExportBackupSettingsView()
-    case .advanced:
-      AdvancedSettingsView()
-    case .psychologicalStates:
-      PsychologicalStatesSettingsView()
     }
   }
 
@@ -114,30 +108,32 @@ struct SettingsView: View {
 // MARK: - Settings Tab Enum
 
 enum SettingsSection: CaseIterable {
-  case preferences, data, system, advanced
+  case preferences, data, system
 
   var title: String {
     switch self {
     case .preferences: "Preferences"
     case .data: "Data & Privacy"
     case .system: "System"
-    case .advanced: "Advanced"
     }
   }
 
   var tabs: [SettingsTab] {
     switch self {
     case .preferences: [.general, .appearance, .charts]
-    case .data: [.privacy, .exportBackup]
-    case .system: [.notifications, .windowManagement, .psychologicalStates]
-    case .advanced: [.advanced]
+    case .data:
+      #if os(macOS)
+        [.privacy, .exportBackup]
+      #else
+        [.privacy]
+      #endif
+    case .system: [.notifications]
     }
   }
 }
 
 enum SettingsTab: Hashable {
-  case general, appearance, charts, privacy, notifications, windowManagement,
-    exportBackup, advanced, psychologicalStates
+  case general, appearance, charts, privacy, notifications, exportBackup
 
   var title: String {
     switch self {
@@ -146,10 +142,7 @@ enum SettingsTab: Hashable {
     case .charts: "Charts"
     case .privacy: "Privacy"
     case .notifications: "Notifications"
-    case .windowManagement: "Window Management"
     case .exportBackup: "Export & Backup"
-    case .advanced: "Advanced"
-    case .psychologicalStates: "Psychological States"
     }
   }
 
@@ -160,10 +153,7 @@ enum SettingsTab: Hashable {
     case .charts: "chart.bar"
     case .privacy: "lock.shield"
     case .notifications: "bell"
-    case .windowManagement: "rectangle.on.rectangle"
     case .exportBackup: "square.and.arrow.up"
-    case .advanced: "wrench.and.screwdriver"
-    case .psychologicalStates: "brain"
     }
   }
 }
@@ -174,197 +164,112 @@ enum SettingsTab: Hashable {
   }
 }
 
-// MARK: - Missing Settings Views (Placeholders)
+// MARK: - Settings Details
 
 struct NotificationsSettingsView: View {
   @State private var authorizationMessage = "Checking notification permission…"
   @State private var isRequestingAuthorization = false
-  @AppStorage("enableProfileUpdates") private var enableProfileUpdates = true
-  @AppStorage("enableSystemAlerts") private var enableSystemAlerts = true
+  @AppStorage("enableProfileUpdates") private var enableProfileUpdates = false
+  @AppStorage("enableSystemAlerts") private var enableSystemAlerts = false
 
   var body: some View {
-    ScrollView {
-      VStack(spacing: 20) {
-        Text("Notifications")
-          .font(.largeTitle)
-          .fontWeight(.bold)
-
-        Form {
-          Section(header: Text("Profile & Data")) {
-            Toggle("Profile Updates", isOn: self.$enableProfileUpdates)
-              .help("Get notified about profile changes and insights")
-          }
-
-          Section(header: Text("System")) {
-            Toggle("System Alerts", isOn: self.$enableSystemAlerts)
-              .help("Receive alerts for system events and errors")
-          }
-
-          Section {
-            Text(authorizationMessage)
-            Button(isRequestingAuthorization ? "Requesting…" : "Enable Notifications") {
-              isRequestingAuthorization = true
-              Task {
-                authorizationMessage = await NotificationManager.shared.requestAuthorizationIfNeeded()
-                isRequestingAuthorization = false
-              }
-            }.disabled(isRequestingAuthorization)
-            Text("You can change notification permission in System Settings → Notifications.")
-            .font(.caption)
-            .foregroundColor(.secondary)
-          }
-        }
+    Form {
+      Section(header: Text("Profile & Data")) {
+        Toggle("Profile Updates", isOn: self.$enableProfileUpdates)
+          .help("Get notified about profile changes and insights")
       }
-      .padding()
+
+      Section(header: Text("System")) {
+        Toggle("System Alerts", isOn: self.$enableSystemAlerts)
+          .help("Receive alerts for system events and errors")
+      }
+
+      Section {
+        Text(authorizationMessage)
+        Button(isRequestingAuthorization ? "Requesting…" : "Enable Notifications") {
+          isRequestingAuthorization = true
+          Task {
+            authorizationMessage = await NotificationManager.shared.requestAuthorizationIfNeeded()
+            isRequestingAuthorization = false
+          }
+        }.disabled(isRequestingAuthorization)
+        #if os(macOS)
+        Text("You can change notification permission in System Settings → Notifications.")
+          .font(.caption)
+          .foregroundColor(.secondary)
+        #else
+        Text("You can change notification permission in Settings → Notifications.")
+          .font(.caption)
+          .foregroundColor(.secondary)
+        #endif
+      }
     }
     .navigationTitle("Notifications")
     .task { authorizationMessage = await NotificationManager.shared.authorizationSummary() }
   }
 }
 
-struct WindowManagementSettingsView: View {
-  @AppStorage("defaultWindowArrangement") private var defaultArrangement = "cascade"
-  @AppStorage("rememberWindowPositions") private var rememberPositions = true
-  @AppStorage("autoSaveWindowState") private var autoSaveState = true
-
-  @Environment(\.showTooltips) private var tooltipsEnabled
-
-  var body: some View {
-    ScrollView {
-      VStack(spacing: 20) {
-        Text("Window Management")
-          .font(.largeTitle)
-          .fontWeight(.bold)
-
-        Form {
-          Section(header: Text("Arrangement")) {
-            Picker("Default Arrangement", selection: self.$defaultArrangement) {
-              Text("Cascade").tag("cascade")
-              Text("Tile").tag("tile")
-              Text("Side by Side").tag("sideBySide")
-            }
-            .pickerStyle(SegmentedPickerStyle())
-            .conditionalHelp("Default arrangement for multiple windows", when: tooltipsEnabled)
-          }
-
-          Section(header: Text("Behavior")) {
-            Toggle("Remember Window Positions", isOn: self.$rememberPositions)
-              .conditionalHelp("Restore window positions on app launch", when: tooltipsEnabled)
-
-            Toggle("Auto-Save Window State", isOn: self.$autoSaveState)
-              .conditionalHelp("Automatically save window positions and sizes", when: tooltipsEnabled)
-          }
-
-          Section(header: Text("Window Types")) {
-            Text("Main Window: 1000x700 minimum")
-            Text("State Explorer: 1200x800 minimum")
-            Text("Profile Comparison: 1000x700 minimum")
-            Text("Settings: 600x500 minimum")
-          }
-        }
-      }
-      .padding()
-    }
-    .navigationTitle("Window Management")
-  }
-}
-
 struct ExportBackupSettingsView: View {
-  @AppStorage("exportFormat") private var defaultFormat: ExportFormat = .json
   @AppStorage("backupFrequency") private var backupFrequency = "weekly"
-  @AppStorage("autoBackupEnabled") private var autoBackup = true
-  @AppStorage("maxBackupFiles") private var maxBackupFiles: Int = 10
+  @AppStorage("autoBackupEnabled") private var autoBackup = false
 
   @Environment(\.showTooltips) private var tooltipsEnabled
-
-  @State private var maxBackupFilesString: String = "10"
-  @StateObject private var validationManager = SettingsValidationManager()
 
   @State private var operationMessage = ""
   @State private var showOperationAlert = false
   @State private var isWorking = false
 
   var body: some View {
-    ScrollView {
-      VStack(spacing: 20) {
-        Text("Export & Backup")
-          .font(.largeTitle)
-          .fontWeight(.bold)
+    Form {
+      Section(header: Text("Backup Settings")) {
+        Toggle("Enable Automatic Backups", isOn: self.$autoBackup)
+          .conditionalHelp("Automatically backup data at scheduled intervals", when: tooltipsEnabled)
 
-        Form {
-          Section(header: Text("Export Settings")) {
-            Picker("Default Export Format", selection: self.$defaultFormat) {
-              Text("JSON").tag(ExportFormat.json)
-              Text("CSV").tag(ExportFormat.csv)
-              Text("PDF").tag(ExportFormat.pdf)
-              Text("PNG").tag(ExportFormat.png)
-            }
-            .pickerStyle(SegmentedPickerStyle())
-            .help("Default format for data exports")
+        if self.autoBackup {
+          Picker("Backup Frequency", selection: self.$backupFrequency) {
+            Text("Daily").tag("daily")
+            Text("Weekly").tag("weekly")
+            Text("Monthly").tag("monthly")
           }
-
-          Section(header: Text("Backup Settings")) {
-            Toggle("Enable Automatic Backups", isOn: self.$autoBackup)
-              .conditionalHelp("Automatically backup data at scheduled intervals", when: tooltipsEnabled)
-
-            if self.autoBackup {
-              Picker("Backup Frequency", selection: self.$backupFrequency) {
-                Text("Daily").tag("daily")
-                Text("Weekly").tag("weekly")
-                Text("Monthly").tag("monthly")
-              }
-              .pickerStyle(SegmentedPickerStyle())
-              .conditionalHelp("How often to perform automatic backups", when: tooltipsEnabled)
-
-              ValidatedTextField(
-                title: "Max Backup Files",
-                text: self.$maxBackupFilesString,
-                validator: { text in
-                  if let count = Int(text) {
-                    return self.validationManager.validateMaxBackupFiles(count)
-                  }
-                  return ValidationError(field: "Max Backup Files", message: "Must be a valid integer", severity: .error)
-                }
-              )
-              .conditionalHelp("Maximum number of automatic backups to keep before deleting older ones", when: tooltipsEnabled)
-            }
-
-            Button("Backup Now") {
-              self.createBackupNow()
-            }
-            .disabled(self.isWorking)
-            .conditionalHelp("Create a backup immediately", when: tooltipsEnabled)
-          }
-
-          Section(header: Text("Data Management")) {
-            Button("Export All Profiles") {
-              self.exportAllProfiles()
-            }
-            .disabled(self.isWorking)
-            .conditionalHelp("Export all profile data", when: tooltipsEnabled)
-
-            Button("Import Profiles") {
-              self.importProfiles()
-            }
-            .disabled(self.isWorking)
-            .conditionalHelp("Import profile data from file", when: tooltipsEnabled)
-          }
+          .pickerStyle(SegmentedPickerStyle())
+          .conditionalHelp("How often to perform automatic backups", when: tooltipsEnabled)
+          Text("Backups run while the app is open.")
+            .font(.caption)
+            .foregroundColor(.secondary)
         }
+
+        Button("Backup Now") {
+          self.createBackupNow()
+        }
+        .disabled(self.isWorking)
+        .conditionalHelp("Create a backup immediately", when: tooltipsEnabled)
       }
-      .padding()
+
+      #if os(macOS)
+      Section(header: Text("Data Management")) {
+        Button("Import Backup") {
+          self.importProfiles()
+        }
+        .disabled(self.isWorking)
+        .conditionalHelp("Import profile data from file", when: tooltipsEnabled)
+      }
+      #endif
     }
     .navigationTitle("Export & Backup")
-    .onAppear {
-      self.maxBackupFilesString = String(self.maxBackupFiles)
-    }
-    .onChange(of: self.maxBackupFilesString) { _, newValue in
-      if let count = Int(newValue), self.validationManager.validateMaxBackupFiles(count) == nil {
-        self.maxBackupFiles = count
+    .onChange(of: self.autoBackup) { _, enabled in
+      if enabled {
+        if !["daily", "weekly", "monthly"].contains(self.backupFrequency) {
+          self.backupFrequency = "weekly"
+        }
+        FileStorageManager.shared.scheduleAutomaticBackups()
+      } else {
+        FileStorageManager.shared.stopAutomaticBackups()
       }
     }
     .onChange(of: self.backupFrequency) { _, newValue in
       if let frequency = BackupFrequency(rawValue: newValue) {
         UserDefaultsManager.shared.backupFrequency = frequency
+        if self.autoBackup { FileStorageManager.shared.scheduleAutomaticBackups() }
       }
     }
     .alert("Export & Backup", isPresented: self.$showOperationAlert) {
@@ -392,10 +297,6 @@ struct ExportBackupSettingsView: View {
         }
       }
     }
-  }
-
-  private func exportAllProfiles() {
-    self.createBackupNow()
   }
 
   private func importProfiles() {
@@ -432,34 +333,5 @@ struct ExportBackupSettingsView: View {
       self.operationMessage = "Import is currently available on macOS only."
       self.showOperationAlert = true
     #endif
-  }
-}
-
-struct PsychologicalStatesSettingsView: View {
-  @AppStorage("autoRefreshStates") private var autoRefresh = false
-
-  var body: some View {
-    ScrollView {
-      VStack(spacing: 20) {
-        Text("Psychological States")
-          .font(.largeTitle)
-          .fontWeight(.bold)
-
-        Form {
-          Section(header: Text("Behavior")) {
-            Toggle("Auto-Refresh States", isOn: self.$autoRefresh)
-              .help("Automatically refresh state data periodically")
-          }
-
-          Section(header: Text("Performance")) {
-            Text("States are displayed in grid mode for optimal browsing")
-              .font(.caption)
-              .foregroundColor(.secondary)
-          }
-        }
-      }
-      .padding()
-    }
-    .navigationTitle("Psychological States")
   }
 }

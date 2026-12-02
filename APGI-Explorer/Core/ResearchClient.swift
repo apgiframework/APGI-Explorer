@@ -65,7 +65,8 @@ nonisolated struct ExplorerResearchClient: Sendable {
         return ResearchPurposeInfo(consentType: try string(fields, "consent_type"), version: try string(fields, "version"),
                                    status: try string(fields, "status"), requiredForResearch: try flag(fields, "required_for_research"))
       },
-      studyID: object["study_id"]?.string, batteryID: object["battery_id"]?.string)
+      studyID: object["study_id"]?.string, batteryID: object["battery_id"]?.string
+    )
   }
 
   func consentTexts(locale: String) async throws -> APIJSONValue {
@@ -88,14 +89,16 @@ nonisolated struct ExplorerResearchClient: Sendable {
     let op = try operation(ExplorerResearchOperations.byID, "grant_consent_v1_participants__participant_id__consents_post")
     _ = try await transport.send(op, request: APIRequest(
       pathParameters: ["participant_id": participantID],
-      body: .object(["consent_type": .string(purpose), "locale": .string(locale)])), authentication: .bearer(token))
+      body: .object(["consent_type": .string(purpose), "locale": .string(locale)])
+    ), authentication: .bearer(token))
   }
 
   func revokeConsent(participantID: String, purpose: String, token: String) async throws {
     let op = try operation(ExplorerResearchOperations.byID, "revoke_consent_route_v1_participants__participant_id__consents_revoke_post")
     _ = try await transport.send(op, request: APIRequest(
-      pathParameters: ["participant_id": participantID], body: .object(["consent_type": .string(purpose)])),
-      authentication: .bearer(token))
+      pathParameters: ["participant_id": participantID], body: .object(["consent_type": .string(purpose)])
+    ),
+                                 authentication: .bearer(token))
   }
 
   func consentStatus(participantID: String, token: String) async throws -> [String: Bool] {
@@ -110,7 +113,10 @@ nonisolated struct ExplorerResearchClient: Sendable {
   }
 
   func explorerResult(sessionID: String, token: String) async throws -> APIJSONValue {
-    let op = try operation(ExplorerResearchOperations.byID, "get_explorer_result_v1_participant_sessions__participant_session_id__explorer_result_get")
+    let op = try operation(
+      ExplorerResearchOperations.byID,
+      "get_explorer_result_v1_participant_sessions__participant_session_id__explorer_result_get"
+    )
     return try await transport.send(op, request: APIRequest(pathParameters: ["participant_session_id": sessionID]),
                                     authentication: .bearer(token))
   }
@@ -132,22 +138,25 @@ nonisolated struct ResearchAccountClient: Sendable {
   func login(username: String, password: String) async throws -> ResearchCredentials {
     let op = try operation(APGIOperations.byID, "login_v1_auth_login_post")
     let root = try await transport.send(op, request: APIRequest(
-      body: .object(["username": .string(username), "password": .string(password)])), authentication: .none)
+      body: .object(["username": .string(username), "password": .string(password)])
+    ), authentication: .none)
     return try credentials(from: root, fallbackRefresh: nil)
   }
 
   func register(username: String, email: String, password: String) async throws {
     let op = try operation(APGIOperations.byID, "register_user_v1_users_register_post")
     _ = try await transport.send(op, request: APIRequest(
-      body: .object(["username": .string(username), "email": .string(email), "password": .string(password)])),
-      authentication: .none)
+      body: .object(["username": .string(username), "email": .string(email), "password": .string(password)])
+    ),
+                                 authentication: .none)
   }
 
   func refresh(refreshToken: String) async throws -> ResearchCredentials {
     let op = try operation(APGIOperations.byID, "refresh_token_v1_auth_refresh_post")
     do {
       let root = try await transport.send(op, request: APIRequest(
-        body: .object(["refresh_token": .string(refreshToken)])), authentication: .none)
+        body: .object(["refresh_token": .string(refreshToken)])
+      ), authentication: .none)
       return try credentials(from: root, fallbackRefresh: nil)
     } catch APITransportError.http(let status) where status == 401 || status == 403 {
       throw ResearchCredentialError.refreshRejected
@@ -165,8 +174,9 @@ nonisolated struct ResearchAccountClient: Sendable {
   func createSession(participantID: String, studyID: String, batteryID: String, token: String) async throws -> String {
     let op = try operation(APGIOperations.byID, "create_participant_session_v1_participant_sessions_post")
     let root = try await transport.send(op, request: APIRequest(body: .object([
-      "participant_id": .string(participantID), "study_id": .string(studyID), "battery_id": .string(batteryID)])),
-      authentication: .bearer(token))
+      "participant_id": .string(participantID), "study_id": .string(studyID), "battery_id": .string(batteryID)
+    ])),
+                                        authentication: .bearer(token))
     guard let id = root.object?["participant_session_id"]?.string else { throw ResearchContractError.account("no session id") }
     return id
   }

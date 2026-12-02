@@ -7,8 +7,16 @@ final class ScorerTests: XCTestCase {
   private var complete: [Int: Int] { Dictionary(uniqueKeysWithValues: (1...35).map { ($0, 2) }) }
   private let scorer = APGIScorer()
 
-  private func values(_ p: APGIProfile) -> [Double] {
-    [p.epsilon, p.precision, p.threshold, p.somaticBias, p.interactionScore, p.temporalStability, p.environmentalFit]
+  private func values(_ profile: APGIProfile) -> [Double] {
+    [
+      profile.epsilon,
+      profile.precision,
+      profile.threshold,
+      profile.somaticBias,
+      profile.interactionScore,
+      profile.temporalStability,
+      profile.environmentalFit
+    ]
   }
 
   func testIncompleteInputNeverProducesAProfile() {
@@ -59,7 +67,8 @@ final class ScorerTests: XCTestCase {
       for item in (group * 5 + 1)...(group * 5 + 5) { answers[item] = 4 }
       let result = values(try scorer.calculateRobustScore(answers: answers).get())
       for other in 0..<7 {
-        if other == group { XCTAssertGreaterThan(result[other], baseline[other]) } else { XCTAssertEqual(result[other], baseline[other], "group \(group) changed group \(other)") }
+        if other == group { XCTAssertGreaterThan(result[other], baseline[other]) } else { XCTAssertEqual(result[other], baseline[other],
+                                                                                                         "group \(group) changed group \(other)") }
       }
     }
   }

@@ -19,6 +19,35 @@ class PersistenceController: ObservableObject {
   }()
 
   let container: NSPersistentContainer
+  private let deletionLock = NSLock()
+  private var deletionGeneration = 0
+  private var deletionInProgress = false
+
+  func beginPersonalDataDeletion() {
+    deletionLock.lock()
+    deletionGeneration += 1
+    deletionInProgress = true
+    deletionLock.unlock()
+  }
+
+  func endPersonalDataDeletion() {
+    deletionLock.lock()
+    deletionInProgress = false
+    deletionLock.unlock()
+  }
+
+  private func saveGeneration() throws -> Int {
+    deletionLock.lock()
+    defer { deletionLock.unlock() }
+    guard !deletionInProgress else { throw CancellationError() }
+    return deletionGeneration
+  }
+
+  private func validateSaveGeneration(_ generation: Int) throws {
+    deletionLock.lock()
+    defer { deletionLock.unlock() }
+    guard !deletionInProgress, generation == deletionGeneration else { throw CancellationError() }
+  }
 
   @Published var lastError: PersistenceControllerError?
 
@@ -103,15 +132,17 @@ class PersistenceController: ObservableObject {
   // MARK: - Save Operations
 
   func saveProfile(_ profile: QuizProfile) async throws {
+    let generation = try saveGeneration()
     let context = self.container.viewContext
 
     try await Task.detached(priority: .userInitiated) {
       try await context.perform {
+        try self.validateSaveGeneration(generation)
         let fetchRequest: NSFetchRequest<ProfileEntity> = ProfileEntity.fetchRequest()
         fetchRequest.predicate = NSPredicate(format: "id == %@", profile.id as CVarArg)
 
         let entity: ProfileEntity =
-          if let existing = try? context.fetch(fetchRequest).first {
+          if let existing = try context.fetch(fetchRequest).first {
             existing
           } else {
             ProfileEntity(context: context)
@@ -127,13 +158,15 @@ class PersistenceController: ObservableObject {
   }
 
   func saveProfileSync(_ profile: QuizProfile) throws {
+    let generation = try saveGeneration()
+    try validateSaveGeneration(generation)
     let context = self.container.viewContext
 
     let fetchRequest: NSFetchRequest<ProfileEntity> = ProfileEntity.fetchRequest()
     fetchRequest.predicate = NSPredicate(format: "id == %@", profile.id as CVarArg)
 
     let entity: ProfileEntity =
-      if let existing = try? context.fetch(fetchRequest).first {
+      if let existing = try context.fetch(fetchRequest).first {
         existing
       } else {
         ProfileEntity(context: context)
@@ -233,6 +266,23 @@ class PersistenceController: ObservableObject {
     }.value
   }
 
+  /// Delete personal profiles and questionnaire journals in one Core Data save.
+  func deletePersonalData() async throws {
+    let context = container.viewContext
+    try await context.perform {
+      do {
+        let profiles: NSFetchRequest<ProfileEntity> = ProfileEntity.fetchRequest()
+        let sessions: NSFetchRequest<QuizSession> = QuizSession.fetchRequest()
+        for profile in try context.fetch(profiles) { context.delete(profile) }
+        for session in try context.fetch(sessions) { context.delete(session) }
+        if context.hasChanges { try context.save() }
+      } catch {
+        context.rollback()
+        throw error
+      }
+    }
+  }
+
   // MARK: - Favorite Management
 
   func toggleFavorite(_ profile: QuizProfile) async throws {
@@ -264,9 +314,11 @@ extension PersistenceController {
   /// Preserve each personal session's item history locally, including completed sessions.
   /// This journal is never enqueued for research upload.
   func savePersonalSession(_ snapshot: QuizModel.Snapshot) throws {
+    let generation = try saveGeneration()
     let data = try JSONEncoder().encode(snapshot)
     let context = container.viewContext
     try context.performAndWait {
+      try validateSaveGeneration(generation)
       let request = QuizSession.fetchRequest()
       request.predicate = NSPredicate(format: "id == %@", snapshot.sessionID as CVarArg)
       let session = try context.fetch(request).first ?? QuizSession(context: context)

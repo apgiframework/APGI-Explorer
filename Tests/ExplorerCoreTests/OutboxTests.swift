@@ -2,6 +2,8 @@ import XCTest
 @testable import ExplorerCore
 
 final class OutboxTests: XCTestCase {
+  // This fixture returns the coordinator and its three independently inspected test collaborators.
+  // swiftlint:disable large_tuple
   private func make(_ steps: [ScriptedAdapter.Step], enabled: Bool = true, store: InMemoryPendingEventStore = InMemoryPendingEventStore(),
                     clock: Clock = Clock()) -> (UploadCoordinator, ScriptedAdapter, InMemoryPendingEventStore, Clock) {
     let adapter = ScriptedAdapter(steps)
@@ -9,11 +11,12 @@ final class OutboxTests: XCTestCase {
                                         now: { clock.now }, authorization: { "token" })
     return (coordinator, adapter, store, clock)
   }
+  // swiftlint:enable large_tuple
 
   func testShippedBuildIsDisabled() async throws {
     XCTAssertFalse(ResearchCapability.shipped.isEnabled)
     let (coordinator, adapter, _, _) = make([], enabled: false)
-    do { _ = try await coordinator.enqueue(sessionID: "s", seqNo: 0, payload: payload(1, 1)); XCTFail() } catch {
+    do { _ = try await coordinator.enqueue(sessionID: "s", seqNo: 0, payload: payload(1, 1)); XCTFail("Unexpected result in \(#function)") } catch {
       XCTAssertEqual(error as? OutboxError, .researchDisabled)
     }
     let drained = await coordinator.drain(sessionID: "s")
@@ -23,7 +26,8 @@ final class OutboxTests: XCTestCase {
 
   func testAckedEventClearsPayloadAndLeavesTombstone() async throws {
     let (coordinator, _, store, _) = make([.ack])
-    guard case .enqueued(let key) = try await coordinator.enqueue(sessionID: "s", seqNo: 0, payload: payload(1, 2)) else { return XCTFail() }
+    guard case .enqueued(let key) = try await coordinator.enqueue(sessionID: "s", seqNo: 0, payload: payload(1, 2))
+      else { return XCTFail("Unexpected result in \(#function)") }
     let result = await coordinator.drain(sessionID: "s")
     XCTAssertEqual(result.verified, 1)
     let record = try await store.record(eventKey: key)
@@ -40,8 +44,8 @@ final class OutboxTests: XCTestCase {
     let (coordinator, _, _, _) = make([])
     _ = try await coordinator.enqueue(sessionID: "s", seqNo: 3, payload: payload(1, 2))
     let second = try await coordinator.enqueue(sessionID: "s", seqNo: 3, payload: payload(1, 2))
-    guard case .alreadyQueued = second else { return XCTFail() }
-    do { _ = try await coordinator.enqueue(sessionID: "s", seqNo: 3, payload: payload(1, 3)); XCTFail() } catch {
+    guard case .alreadyQueued = second else { return XCTFail("Unexpected result in \(#function)") }
+    do { _ = try await coordinator.enqueue(sessionID: "s", seqNo: 3, payload: payload(1, 3)); XCTFail("Unexpected result in \(#function)") } catch {
       XCTAssertEqual(error as? OutboxError, .conflictingPayload(seqNo: 3))
     }
   }
@@ -49,7 +53,8 @@ final class OutboxTests: XCTestCase {
   func testEveryFailureKeepsPayloadAndBacksOff() async throws {
     for step in [ScriptedAdapter.Step.fail, .ackWrongDigest, .ackUnverified, .ackMissing] {
       let (coordinator, _, store, clock) = make([step])
-      guard case .enqueued(let key) = try await coordinator.enqueue(sessionID: "s", seqNo: 0, payload: payload(1, 2)) else { return XCTFail() }
+      guard case .enqueued(let key) = try await coordinator.enqueue(sessionID: "s", seqNo: 0, payload: payload(1, 2))
+        else { return XCTFail("Unexpected result in \(#function)") }
       let result = await coordinator.drain(sessionID: "s")
       XCTAssertTrue(result.failed, "\(step)")
       let record = try await store.record(eventKey: key)
@@ -82,7 +87,8 @@ final class OutboxTests: XCTestCase {
     let store = InMemoryPendingEventStore()
     let clock = Clock()
     let (first, firstAdapter, _, _) = make([.fail], store: store, clock: clock)
-    guard case .enqueued(let key) = try await first.enqueue(sessionID: "s", seqNo: 0, payload: payload(1, 2)) else { return XCTFail() }
+    guard case .enqueued(let key) = try await first.enqueue(sessionID: "s", seqNo: 0, payload: payload(1, 2))
+      else { return XCTFail("Unexpected result in \(#function)") }
     _ = await first.drain(sessionID: "s")
 
     let (second, adapter, _, _) = make([.fail, .ack], store: store, clock: clock)
@@ -128,7 +134,8 @@ final class OutboxTests: XCTestCase {
                                         now: { clock.now }, authorization: { "t" })
     var keys: [String] = []
     for seq in 0..<3 {
-      guard case .enqueued(let key) = try await coordinator.enqueue(sessionID: "s", seqNo: seq, payload: payload(seq + 1, 1)) else { return XCTFail() }
+      guard case .enqueued(let key) = try await coordinator.enqueue(sessionID: "s", seqNo: seq, payload: payload(seq + 1, 1))
+        else { return XCTFail("Unexpected result in \(#function)") }
       keys.append(key)
     }
     let result = await coordinator.drain(sessionID: "s")
@@ -144,7 +151,8 @@ final class OutboxTests: XCTestCase {
   func testRelaunchRecoveryResetsInFlight() async throws {
     let store = InMemoryPendingEventStore()
     let (coordinator, _, _, _) = make([], store: store)
-    guard case .enqueued(let key) = try await coordinator.enqueue(sessionID: "s", seqNo: 0, payload: payload(1, 1)) else { return XCTFail() }
+    guard case .enqueued(let key) = try await coordinator.enqueue(sessionID: "s", seqNo: 0, payload: payload(1, 1))
+      else { return XCTFail("Unexpected result in \(#function)") }
     try await store.markUploading(eventKeys: [key])
     let sessions = try await coordinator.recover()
     XCTAssertEqual(sessions, ["s"])
@@ -165,13 +173,15 @@ final class OutboxTests: XCTestCase {
     _ = try await coordinator.enqueue(good, sessionID: "s", expectedBankSHA256: bankHash)
     for provenance in [ResearchProvenance.personal, .legacyImport] {
       do {
-        _ = try await coordinator.enqueue(ResearchAnswerEvent(seqNo: 1, provenance: provenance, payload: payload(1, 1)), sessionID: "s", expectedBankSHA256: bankHash)
-        XCTFail()
+        _ = try await coordinator.enqueue(ResearchAnswerEvent(seqNo: 1, provenance: provenance, payload: payload(1, 1)), sessionID: "s",
+                                          expectedBankSHA256: bankHash)
+        XCTFail("Unexpected result in \(#function)")
       } catch { XCTAssertEqual(error as? ResearchContractError, .nonResearchProvenance) }
     }
     do {
-      _ = try await coordinator.enqueue(ResearchAnswerEvent(seqNo: 1, provenance: .research(bankSHA256: "b"), payload: payload(1, 1)), sessionID: "s", expectedBankSHA256: bankHash)
-      XCTFail()
+      _ = try await coordinator.enqueue(ResearchAnswerEvent(seqNo: 1, provenance: .research(bankSHA256: "b"), payload: payload(1, 1)), sessionID: "s",
+                                        expectedBankSHA256: bankHash)
+      XCTFail("Unexpected result in \(#function)")
     } catch { XCTAssertEqual(error as? ResearchContractError, .bankMismatch) }
   }
 }

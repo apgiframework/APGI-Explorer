@@ -9,9 +9,12 @@ struct ContentView: View {
       VStack(spacing: APGISpacing.giant) {
         // App Title
         VStack(spacing: APGISpacing.sm) {
-          Image(systemName: "brain.head.profile")
-            .font(.system(size: LayoutConstants.iconFontSize))
-            .foregroundColor(.thresholdBlue)
+          Image("APGILogo")
+            .resizable()
+            .scaledToFit()
+            .frame(width: 120, height: 120)
+            .clipShape(RoundedRectangle(cornerRadius: 20))
+            .accessibilityLabel("APGI logo")
 
           Text("APGI Explorer")
             .font(APGITypography.h1)

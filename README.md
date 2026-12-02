@@ -192,7 +192,7 @@ Localization: `LocalizationManager` is present, but there are no translated `.lp
 
 The app uses a TabView with 5 main sections:
 
-1. **Home** (`ContentView`): dashboard and assessment access
+1. **Quiz** (`QuizView`): start or resume the questionnaire
 2. **States** (`PsychologicalStatesView`): interactive state exploration
 3. **Visualization** (`PsychologicalStatesVisualizationView`): charts and graphs
 4. **Compare** (`ProfileComparisonView`): profile comparison tools
@@ -291,22 +291,19 @@ Answer values, changes, sequence numbers and monotonic latencies are stored in l
 
 ### Settings Categories
 
-The app includes 9 settings categories:
+The app includes five settings categories on iPhone and six on macOS:
 
-1. **General**: Onboarding, behavior, profiles, API connection check, research entry (shown only when research is enabled)
-2. **Appearance**: Themes, accessibility, colors, layout options
-3. **Charts**: Chart styles, comparison modes, advanced options
-4. **Privacy**: Analytics consent, crash-reporting consent, delete saved profiles
-5. **Export & Backup**: Format preferences, quality settings, backup automation
-6. **Notifications**: Sound, badges, reminder preferences
-7. **Window Management**: Arrangement preferences, layout options
-8. **Psychological States**: Display modes, refresh settings, performance options
-9. **Advanced**: Debug options, experimental features, system tools
+1. **General**: Tooltips, animation speed, API connection check, research entry (shown only when research is enabled)
+2. **Appearance**: Theme and font size
+3. **Charts**: Chart style, grid, animation and colors
+4. **Privacy**: Local crash reports and deletion of local questionnaire data
+5. **Export & Backup** (macOS): Manual and scheduled backups and backup import
+6. **Notifications**: Profile updates, system alerts and notification permission
 
 ### Settings Features
 
 - **Real-time Configuration**: Settings changes apply without restart
-- **Individual Reset Options**: Reset specific settings or delete saved profiles
+- **Data deletion**: Delete local questionnaire data from Privacy
 - **Import/Export Settings**: Backup and share configuration profiles
 - **Validation Manager**: Automatic settings validation and error correction
 - **Cloud Sync Settings**: **Not implemented** (there is no cloud sync)
@@ -331,8 +328,8 @@ The app includes 9 settings categories:
 - **Encryption**: There is no separate encryption layer over stored profiles; protection comes from the macOS sandbox and FileVault. Small secrets use the Keychain (device-local, `ThisDeviceOnly` for research credentials).
 - **Granular Permissions**: Separate controls for analytics consent, crash-reporting consent and notifications
 - **Data Export**: Export in standard formats (JSON, CSV, PDF)
-- **Data Deletion**: Settings can delete saved profiles and clear secure data and crash reports. Questionnaire sessions, backups and exported files remain.
-- **Privacy Controls**: Consent toggles and saved-profile deletion in Settings → Privacy; data retention periods are not yet configurable
+- **Data Deletion**: Settings deletes saved profiles, questionnaire sessions, app-created backups, secure data and crash reports. Exported files and app settings remain.
+- **Privacy Controls**: Consent toggles and local questionnaire deletion in Settings → Privacy; data retention periods are not yet configurable
 - **Regulatory status**: No GDPR or CCPA compliance certification is claimed. Research consent (four versioned purposes served by the API) is built but disabled and awaits approved consent texts.
 
 ### Security Measures

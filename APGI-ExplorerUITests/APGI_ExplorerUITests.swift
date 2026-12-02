@@ -47,7 +47,7 @@ final class APGI_ExplorerUITests: XCTestCase {
     let tabView = self.app.tabGroups.firstMatch
     XCTAssertTrue(tabView.exists)
 
-    let tabs = ["Profiles", "Quiz", "Results", "Settings"]
+    let tabs = ["Quiz", "States", "Visualization", "Compare", "Settings"]
     for tabName in tabs {
       let tabButton = tabView.buttons[tabName]
       if tabButton.exists {
@@ -60,30 +60,13 @@ final class APGI_ExplorerUITests: XCTestCase {
 
   func testQuizFlow() {
     let quizTab = self.app.buttons["Quiz"]
-    if quizTab.exists {
-      quizTab.tap()
-
-      let startButton = self.app.buttons["Start Quiz"]
-      if startButton.exists {
-        startButton.tap()
-
-        let firstQuestion = self.app.staticTexts.containing(
-          NSPredicate(format: "label CONTAINS 'Question'")
-        ).firstMatch
-        XCTAssertTrue(firstQuestion.waitForExistence(timeout: 3))
-
-        let answerButtons = self.app.buttons.matching(
-          NSPredicate(format: "label CONTAINS 'Answer'"))
-        if answerButtons.count > 0 {
-          answerButtons.firstMatch.tap()
-
-          let nextButton = self.app.buttons["Next"]
-          if nextButton.exists {
-            nextButton.tap()
-          }
-        }
-      }
-    }
+    XCTAssertTrue(quizTab.waitForExistence(timeout: 5))
+    quizTab.tap()
+    let question = self.app.staticTexts.containing(
+      NSPredicate(format: "label CONTAINS 'Question' AND label CONTAINS 'of 35'")
+    ).firstMatch
+    XCTAssertTrue(question.waitForExistence(timeout: 5))
+    XCTAssertTrue(self.app.buttons["Next"].exists || self.app.buttons["See Results"].exists)
   }
 
   func testProfileCreation() {

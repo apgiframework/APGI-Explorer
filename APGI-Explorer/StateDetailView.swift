@@ -1,125 +1,131 @@
 import SwiftUI
 
-#if canImport(UIKit)
-  import UIKit
-#elseif canImport(AppKit)
-  import AppKit
-#endif
+/// A readable presentation of the reference values stored for a state.
+struct StateParameterSummary: Identifiable {
+  let id: String
+  let value: String
+  let detail: String?
 
-struct StateDetailView: View {
-  let state: PsychologicalState
-  @StateObject private var profileManager = ProfileManager()
-  @State private var showSavedAlert = false
-  @State private var selectedProfileID: UUID?
-  private var selectedProfile: QuizProfile? {
-    profileManager.profiles.first { $0.id == selectedProfileID }
+  static func summaries(for parameters: APGIParameters) -> [StateParameterSummary] {
+    let prediction = parameters.predictionError
+    let precision = parameters.precision
+    let threshold = parameters.threshold
+    let bias = parameters.somaticBias
+
+    return [
+      StateParameterSummary(
+        id: "Illustrative reactivity",
+        value: "\(range(prediction.accuracy.min, prediction.accuracy.max))\(unit(prediction.accuracy.unit)) · \(prediction.context.description)",
+        detail: prediction.description
+      ),
+      StateParameterSummary(
+        id: "Illustrative information prioritisation",
+        value: "Task: \(precisionLevel(precision.task)) · Distractor: \(precisionLevel(precision.distractor))",
+        detail: precision.description
+      ),
+      StateParameterSummary(
+        id: "Illustrative attention",
+        value: "Adjustment: \(number(threshold.adjustment))\(unit(threshold.unit)) · Variation: ±\(number(threshold.variance))\(unit(threshold.unit)) · \(threshold.stability.description.capitalized)",
+        detail: threshold.description
+      ),
+      StateParameterSummary(
+        id: "Illustrative body-signal attention",
+        value: "\(range(bias.min, bias.max)) · \(bias.dominance.description.capitalized)",
+        detail: bias.description
+      )
+    ]
   }
-  private var profileSelection: Binding<UUID?> {
-    Binding(get: { selectedProfile?.id }, set: { selectedProfileID = $0 })
+
+  private static func number(_ value: Double) -> String {
+    value.formatted(.number.precision(.fractionLength(0...6)))
   }
 
-  var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 20) {
-        // State Name and Description
-        VStack(alignment: .leading, spacing: 8) {
-          Text(self.state.name)
-            .font(.largeTitle)
-            .foregroundColor(.primary)
-          Text(self.state.description)
-            .font(.title3)
-            .foregroundColor(.secondary)
-        }
-        .padding(.bottom, 10)
+  private static func range(_ min: Double, _ max: Double) -> String {
+    min == max ? number(min) : "\(number(min))–\(number(max))"
+  }
 
-        Divider()
-
-        // APGI Parameters Grid
-        VStack(alignment: .leading, spacing: 12) {
-          Text("APGI Parameters")
-            .font(.headline)
-
-          StateParameterRow(
-            label: "Illustrative reactivity",
-            value: self.state.parameters.predictionError.formattedAccuracy
-          )
-          StateParameterRow(label: "Illustrative information prioritisation", value: "\(self.state.parameters.precision)")
-          StateParameterRow(label: "Illustrative attention", value: "\(self.state.parameters.threshold)")
-          StateParameterRow(
-            label: "Illustrative body-signal attention", value: "\(self.state.parameters.somaticBias)")
-        }
-        .padding()
-        .background(AppColors.primaryBackground)
-        .cornerRadius(10)
-
-        // Optional: Save this state to a profile for reference
-        if !self.profileManager.profiles.isEmpty {
-          Divider()
-
-          VStack(alignment: .leading, spacing: 12) {
-            Text("Associate with Profile")
-              .font(.headline)
-
-            Picker("Select Profile", selection: profileSelection) {
-              Text("Choose a profile").tag(Optional<UUID>.none)
-              ForEach(self.profileManager.profiles, id: \.id) { profile in
-                Text(profile.name).tag(Optional(profile.id))
-              }
-            }
-            .pickerStyle(MenuPickerStyle())
-            .frame(maxWidth: 300)
-
-            Button(action: self.saveStateToProfile) {
-              HStack {
-                Spacer()
-                Text("Save to Selected Profile")
-                  .foregroundColor(.white)
-                Spacer()
-              }
-              .padding()
-              .background(self.selectedProfile == nil ? Color.gray : Color.blue)
-              .cornerRadius(8)
-            }
-            .disabled(self.selectedProfile == nil)
-          }
-          .padding()
-          .background(AppColors.primaryBackground)
-          .cornerRadius(10)
-        }
-
-        Spacer()
-      }
-      .padding()
-    }
-    .navigationTitle(self.state.name)
-    .alert("State Saved!", isPresented: self.$showSavedAlert) {
-      Button("OK", role: .cancel) {
-      }
-    } message: {
-      Text("This state has been associated with '\(self.selectedProfile?.name ?? "")'.")
+  private static func unit(_ unit: ParameterRange.Unit) -> String {
+    switch unit {
+    case .percentage: "%"
+    case .sigma: "σ"
+    case .milliseconds: " ms"
+    case .seconds: " s"
+    case .accuracy: " accuracy"
+    case .ratio: " ratio"
     }
   }
 
-  private func saveStateToProfile() {
-    guard selectedProfile != nil else { return }
-    self.showSavedAlert = true
+  private static func precisionLevel(_ level: PrecisionProfile.PrecisionLevel) -> String {
+    if case .baseline = level { return level.description }
+    return "\(level.description) (\(number(level.value))σ)"
   }
 }
 
-// MARK: - Helper View
-
-private struct StateParameterRow: View {
-  let label: String
-  let value: String
+struct StateDetailView: View {
+  let state: PsychologicalState
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text(self.label)
-        .font(.subheadline)
-        .foregroundColor(.secondary)
-      Text(self.value)
-        .font(.body)
-        .fixedSize(horizontal: false, vertical: true)
+    ScrollView {
+      VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: 8) {
+          Text(state.name)
+            .font(.largeTitle.weight(.semibold))
+            .foregroundStyle(.primary)
+          Text(state.description)
+            .font(.title3)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+
+        VStack(alignment: .leading, spacing: 8) {
+          Text("Illustrative reference")
+            .font(.headline)
+          Text("These values describe an example, not your questionnaire results or a diagnosis.")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+
+        VStack(alignment: .leading, spacing: 0) {
+          Text("APGI Parameters")
+            .font(.headline)
+            .padding(.bottom, 16)
+
+          let summaries = StateParameterSummary.summaries(for: state.parameters)
+          ForEach(Array(summaries.enumerated()), id: \.element.id) { index, summary in
+            if index > 0 { Divider().padding(.vertical, 16) }
+            StateParameterRow(summary: summary)
+          }
+        }
+      }
+      .frame(maxWidth: 680, alignment: .leading)
+      .padding(.horizontal, 20)
+      .padding(.vertical, 24)
+      .frame(maxWidth: .infinity, alignment: .center)
     }
+    .navigationTitle(state.name)
+  }
+}
+
+private struct StateParameterRow: View {
+  let summary: StateParameterSummary
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(summary.id)
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.secondary)
+      Text(summary.value)
+        .font(.body.weight(.medium))
+        .fixedSize(horizontal: false, vertical: true)
+      if let detail = summary.detail, !detail.isEmpty {
+        Text(detail)
+          .font(.subheadline)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .combine)
   }
 }

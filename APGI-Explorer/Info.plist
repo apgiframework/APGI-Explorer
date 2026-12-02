@@ -64,31 +64,6 @@
 	<false/>
 	<key>NSSupportsAutomaticGraphicsSwitching</key>
 	<true/>
-	<key>CFBundleDocumentTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleTypeExtensions</key>
-			<array>
-				<string>json</string>
-				<string>csv</string>
-				<string>pdf</string>
-				<string>png</string>
-			</array>
-			<key>CFBundleTypeName</key>
-			<string>APGI Export File</string>
-			<key>CFBundleTypeRole</key>
-			<string>Editor</string>
-			<key>LSHandlerRank</key>
-			<string>Owner</string>
-			<key>LSItemContentTypes</key>
-			<array>
-				<string>public.json</string>
-				<string>public.comma-separated-values-text</string>
-				<string>com.adobe.pdf</string>
-				<string>public.png</string>
-			</array>
-		</dict>
-	</array>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>APGI Explorer needs access to your Desktop folder to save export files.</string>
 	<key>NSDocumentsFolderUsageDescription</key>

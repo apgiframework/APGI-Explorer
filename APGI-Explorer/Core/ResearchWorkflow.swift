@@ -106,11 +106,12 @@ actor ResearchWorkflow {
         throw ResearchContractError.requiredConsentMissing(purpose)
       }
       let session = try await account.createSession(participantID: participant, studyID: study, batteryID: battery, token: token)
-      progress = ResearchProgress(participantID: participant, sessionID: session, bankSHA256: prepared.bank.sha256,
-                                  nextSeqNo: 0, answers: [:])
-      try progressStore.save(progress!)
+      let newProgress = ResearchProgress(participantID: participant, sessionID: session, bankSHA256: prepared.bank.sha256,
+                                         nextSeqNo: 0, answers: [:])
+      progress = newProgress
+      try progressStore.save(newProgress)
     }
-    let current = progress!
+    guard let current = progress else { throw ResearchContractError.notEnrolled }
     recorder = ResearchRecorder(bank: prepared.bank, clock: clock, resumeSeqNo: current.nextSeqNo, resumeAnswers: current.answers)
   }
 

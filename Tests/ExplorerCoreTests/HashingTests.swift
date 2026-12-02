@@ -16,7 +16,7 @@ final class HashingTests: XCTestCase {
     for vector in vectors {
       let fields = try XCTUnwrap(vector.object)
       let bytes = try CanonicalJSON.bytes(try XCTUnwrap(fields["payload"]))
-      XCTAssertEqual(String(decoding: bytes, as: UTF8.self), fields["canonical"]?.string)
+      XCTAssertEqual(String(bytes: bytes, encoding: .utf8), fields["canonical"]?.string)
       XCTAssertEqual(PortableSHA256.hexDigest(bytes), fields["sha256"]?.string)
     }
   }
@@ -24,7 +24,7 @@ final class HashingTests: XCTestCase {
   func testFractionalAndNonFiniteNumbersAreRejected() {
     XCTAssertThrowsError(try CanonicalJSON.bytes(.number(1.5)))
     XCTAssertThrowsError(try CanonicalJSON.bytes(.number(.infinity)))
-    XCTAssertEqual(String(decoding: try CanonicalJSON.bytes(.number(3.0)), as: UTF8.self), "3")
+    XCTAssertEqual(String(bytes: try CanonicalJSON.bytes(.number(3.0)), encoding: .utf8), "3")
   }
 
   func testEventKeyIsStableAndUUIDShaped() {

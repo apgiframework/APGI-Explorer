@@ -3,8 +3,6 @@ import SwiftUI
 // MARK: - Appearance Settings View
 
 struct AppearanceSettingsView: View {
-  @AppStorage("preferredChartStyle") private var defaultChartStyle: ChartStyle = .radar
-  @AppStorage("exportQuality") private var exportQuality: ExportQuality = .high
   @AppStorage("fontSize") private var fontSize: Double = 16.0
 
   @EnvironmentObject private var themeManager: ThemeManager
@@ -13,24 +11,6 @@ struct AppearanceSettingsView: View {
   var body: some View {
     ScrollView {
       VStack(spacing: 20) {
-        // Export Quality Section
-        VStack(alignment: .leading, spacing: 12) {
-          Text("Export Quality")
-            .font(.headline)
-            .fontWeight(.semibold)
-
-          Picker("Export Quality", selection: self.$exportQuality) {
-            Text("Low").tag(ExportQuality.low)
-            Text("Medium").tag(ExportQuality.medium)
-            Text("High").tag(ExportQuality.high)
-          }
-          .pickerStyle(SegmentedPickerStyle())
-          .conditionalHelp("Default quality for exported images and documents", when: tooltipsEnabled)
-        }
-        .padding()
-        .background(Color.gray.opacity(0.1))
-        .cornerRadius(12)
-
         // Theme Section
         VStack(alignment: .leading, spacing: 12) {
           Text("Theme")

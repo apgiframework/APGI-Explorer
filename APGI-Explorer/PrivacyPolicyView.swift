@@ -1,12 +1,9 @@
 import SwiftUI
-import os.log
 
 struct PrivacyPolicyView: View {
   @Environment(\.dismiss) private var dismiss: DismissAction
-  @State private var consentToAnalytics = false
   @State private var consentToCrashReporting = false
   @AppStorage("privacyPolicyAccepted") private var privacyPolicyAccepted = false
-  @AppStorage("analyticsConsent") private var analyticsConsent = false
   @AppStorage("crashReportingConsent") private var crashReportingConsent = false
 
   var onAccept: (() -> Void)?
@@ -49,6 +46,7 @@ struct PrivacyPolicyView: View {
         .padding()
       }
       .navigationTitle("Privacy Policy")
+      .onAppear { self.consentToCrashReporting = self.crashReportingConsent }
       #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
       #endif
@@ -89,7 +87,8 @@ struct PrivacyPolicyView: View {
         VStack(alignment: .leading, spacing: LayoutConstants.smallSpacing) {
           Text(
             "• **Psychological Assessment Data**: Your quiz responses and "
-              + "generated profiles are stored locally on your device.")
+              + "generated profiles are stored locally on your device."
+          )
           Text(
             "• **Usage Analytics**: Anonymous usage patterns to improve the app experience (optional)."
           )
@@ -103,7 +102,10 @@ struct PrivacyPolicyView: View {
       InfoCard(title: "How We Use Your Data") {
         VStack(alignment: .leading, spacing: LayoutConstants.smallSpacing) {
           Text("• **Profile Generation**: To create and store your psychological profiles.")
-          Text("• **Local diagnostics**: Analytics and crash-reporting preferences control local diagnostics; this release does not send them to a server.")
+          Text(
+            "• **Local diagnostics**: Analytics and crash-reporting preferences control local diagnostics; "
+              + "this release does not send them to a server."
+          )
         }
         .font(.body)
       }
@@ -123,7 +125,7 @@ struct PrivacyPolicyView: View {
       InfoCard(title: "Your Rights") {
         VStack(alignment: .leading, spacing: LayoutConstants.smallSpacing) {
           Text("• **Access and export**: You can view and export saved profiles.")
-          Text("• **Delete**: You can delete saved profiles in Settings. Questionnaire sessions, backups and exported files remain.")
+          Text("• **Delete**: Settings can delete local profiles, sessions and app-created backups. Exported files remain.")
           Text("• **Consent**: Choose what data to share for analytics and crash reporting.")
         }
         .font(.body)
@@ -138,13 +140,6 @@ struct PrivacyPolicyView: View {
         .foregroundColor(AppColors.primaryText)
 
       VStack(spacing: LayoutConstants.smallSpacing) {
-        // Analytics Consent
-        ToggleRow(
-          title: "Anonymous Analytics",
-          description: "Allow local anonymous usage diagnostics; this release does not transmit them",
-          isOn: self.$consentToAnalytics
-        )
-
         // Crash Reporting Consent
         ToggleRow(
           title: "Crash Reports",
@@ -191,58 +186,20 @@ struct PrivacyPolicyView: View {
       .buttonStyle(PrimaryButtonStyle())
       .accessibilityLabel("Accept privacy policy and continue")
 
-      Button("Export My Data") {
-        self.exportUserData()
-      }
-      .buttonStyle(SecondaryButtonStyle())
-      .accessibilityLabel("Export all my data")
-
-      Text("To delete saved profiles, use Settings → Data & Privacy. Questionnaire sessions, backups, and exported files are not deleted by that action.")
+      Text("To delete local questionnaire data, use Settings → Data & Privacy. Exported files remain.")
         .font(.caption)
     }
     .padding(.top)
   }
 
   private func saveConsentPreferences() {
-    self.analyticsConsent = self.consentToAnalytics
     self.crashReportingConsent = self.consentToCrashReporting
-
-    // Update analytics settings
-    if self.consentToAnalytics {
-      #if os(iOS)
-        ConsoleAnalyticsService.shared.enable(true)
-      #endif
-    } else {
-      #if os(iOS)
-        ConsoleAnalyticsService.shared.enable(false)
-      #endif
-    }
 
     // Update crash reporting settings
     if self.consentToCrashReporting {
       CrashReportingManager.shared.enableCrashReporting()
     } else {
       CrashReportingManager.shared.disableCrashReporting()
-    }
-  }
-
-  private func exportUserData() {
-    Task {
-      do {
-        let profileManager = ProfileManager()
-        let url = try await profileManager.exportAllUserData()
-
-        #if os(iOS)
-          HapticFeedback.shared.notification(.success)
-        #endif
-        // Show share sheet or save file
-        os_log("Data exported to: %@", url.absoluteString)
-      } catch {
-        #if os(iOS)
-          HapticFeedback.shared.notification(.error)
-        #endif
-        ErrorHandlingManager.shared.handle(error, context: "Privacy Policy Export")
-      }
     }
   }
 

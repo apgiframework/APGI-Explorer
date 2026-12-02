@@ -4,7 +4,12 @@ excluded:
   - DerivedData
   - build
   - .build
-  - "*.generated.swift"
+  # These are checked byte-for-byte by the API generation gate.
+  - APGI-Explorer/Core/APIOperationCatalog+Generated.swift
+  - APGI-Explorer/Core/ResearchOperationCatalog+Generated.swift
+  - APGI-Explorer/Core/ResearchSchemas+Generated.swift
+  - APGI-Explorer/Core/ResearchPins+Generated.swift
+  - APGI-Explorer/Services/APGIAPIClient+Generated.swift
 
 # Opt-in rules
 opt_in_rules:

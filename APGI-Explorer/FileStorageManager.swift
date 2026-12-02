@@ -8,6 +8,9 @@ class FileStorageManager: ObservableObject {
 
   private let fileManager = FileManager.default
   private var backupTimer: Timer?
+  private var backupGeneration = 0
+  private var deletionInProgress = false
+  private var storageIsTemporary = false
 
   private lazy var documentsDirectory: URL = {
     if let url = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first {
@@ -15,14 +18,15 @@ class FileStorageManager: ObservableObject {
     }
 
     // Fallback to Application Support instead of crashing.
-    let appSupport =
-      (try? fileManager.url(
+    guard let appSupport = try? fileManager.url(
         for: .applicationSupportDirectory,
         in: .userDomainMask,
         appropriateFor: nil,
         create: true
-      ))
-      ?? fileManager.temporaryDirectory
+      ) else {
+      storageIsTemporary = true
+      return fileManager.temporaryDirectory
+    }
 
     let fallback = appSupport.appendingPathComponent("APGI-Explorer", isDirectory: true)
     do {
@@ -35,6 +39,7 @@ class FileStorageManager: ObservableObject {
       )
       return fallback
     } catch {
+      storageIsTemporary = true
       os_log(
         "Failed to create fallback storage directory (%{public}@). Using temporary directory.",
         log: OSLog.default,
@@ -45,23 +50,18 @@ class FileStorageManager: ObservableObject {
     }
   }()
 
-  private lazy var profilesDirectory: URL = {
-    let url = self.documentsDirectory.appendingPathComponent("Profiles", isDirectory: true)
-    try? self.fileManager.createDirectory(at: url, withIntermediateDirectories: true)
-    return url
-  }()
-
   private lazy var exportsDirectory: URL = {
-    let url = self.documentsDirectory.appendingPathComponent("Exports", isDirectory: true)
-    try? self.fileManager.createDirectory(at: url, withIntermediateDirectories: true)
-    return url
+    self.documentsDirectory.appendingPathComponent("Exports", isDirectory: true)
   }()
 
   private lazy var backupsDirectory: URL = {
-    let url = self.documentsDirectory.appendingPathComponent("Backups", isDirectory: true)
-    try? self.fileManager.createDirectory(at: url, withIntermediateDirectories: true)
-    return url
+    self.documentsDirectory.appendingPathComponent("Backups", isDirectory: true)
   }()
+
+  private func requireDurableStorage() throws {
+    _ = documentsDirectory
+    guard !storageIsTemporary else { throw PersistenceControllerError.directoryAccessFailed }
+  }
 
   /// CRIT-003 Fix: Add free disk space calculation
   private var freeDiskSpace: UInt64 {
@@ -76,6 +76,10 @@ class FileStorageManager: ObservableObject {
   // MARK: - Profile Export/Import
 
   func exportProfile(_ profile: QuizProfile, to url: URL? = nil) throws -> URL {
+    if url == nil {
+      try requireDurableStorage()
+      try fileManager.createDirectory(at: exportsDirectory, withIntermediateDirectories: true)
+    }
     // CRIT-003 Fix: Check available disk space before export
     let requiredSpace: UInt64 = 1024 * 1024  // 1MB minimum estimate
     let availableSpace = self.freeDiskSpace
@@ -98,7 +102,7 @@ class FileStorageManager: ObservableObject {
     let destinationURL =
       url
       ?? self.exportsDirectory.appendingPathComponent(
-        "\(profile.name)_\(profile.id.uuidString).json")
+        ExportUtilities.generateExportFilename(profile: profile, format: .json))
 
     do {
       try data.write(to: destinationURL)
@@ -121,10 +125,15 @@ class FileStorageManager: ObservableObject {
   // MARK: - Backup/Restore
 
   func createBackup() async throws -> URL {
+    try requireDurableStorage()
+    try fileManager.createDirectory(at: backupsDirectory, withIntermediateDirectories: true)
+    guard !deletionInProgress else { throw CancellationError() }
+    let generation = backupGeneration
     let timestamp = ISO8601DateFormatter().string(from: Date())
     let backupURL = self.backupsDirectory.appendingPathComponent("backup_\(timestamp).json")
 
     let profiles = try await PersistenceController.shared.fetchProfiles()
+    guard !deletionInProgress, generation == backupGeneration else { throw CancellationError() }
 
     let backup = ProfileBackup(
       version: "1.0",
@@ -161,6 +170,8 @@ class FileStorageManager: ObservableObject {
   }
 
   func listBackups() throws -> [URL] {
+    try requireDurableStorage()
+    guard fileManager.fileExists(atPath: backupsDirectory.path) else { return [] }
     let contents = try fileManager.contentsOfDirectory(
       at: self.backupsDirectory,
       includingPropertiesForKeys: [.creationDateKey],
@@ -187,7 +198,7 @@ class FileStorageManager: ObservableObject {
 
   func scheduleAutomaticBackups() {
     // Stop existing timer
-    self.backupTimer?.invalidate()
+    self.stopAutomaticBackups()
 
     let frequency = UserDefaultsManager.shared.backupFrequency
 
@@ -211,11 +222,44 @@ class FileStorageManager: ObservableObject {
   }
 
   func stopAutomaticBackups() {
+    backupGeneration += 1
     self.backupTimer?.invalidate()
     self.backupTimer = nil
   }
 
+  func beginPersonalDataDeletion() {
+    deletionInProgress = true
+    backupGeneration += 1
+    stopAutomaticBackups()
+  }
+
+  func endPersonalDataDeletion() {
+    deletionInProgress = false
+    if UserDefaults.standard.bool(forKey: "autoBackupEnabled") {
+      scheduleAutomaticBackups()
+    }
+  }
+
+  /// Only remove files created by this app; the shared Backups folder may contain other files.
+  func deletePersonalBackups() throws {
+    try requireDurableStorage()
+    let directory = backupsDirectory
+    guard fileManager.fileExists(atPath: directory.path) else { return }
+    for url in try fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+      where Self.isAppBackup(url) {
+      try fileManager.removeItem(at: url)
+    }
+  }
+
+  static func isAppBackup(_ url: URL) -> Bool {
+    guard url.pathExtension == "json" else { return false }
+    let name = url.deletingPathExtension().lastPathComponent
+    guard name.hasPrefix("backup_") else { return false }
+    return ISO8601DateFormatter().date(from: String(name.dropFirst("backup_".count))) != nil
+  }
+
   private func checkAndPerformBackup() {
+    guard UserDefaults.standard.bool(forKey: "autoBackupEnabled"), !deletionInProgress else { return }
     let userDefaults = UserDefaultsManager.shared
     let frequency = userDefaults.backupFrequency
 

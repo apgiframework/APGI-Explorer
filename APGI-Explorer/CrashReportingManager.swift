@@ -167,19 +167,22 @@ class CrashReportingManager: ObservableObject {
   }
 
   func clearCrashReports() {
+    do {
+      try deleteCrashReports()
+    } catch {
+      os_log("Failed to clear crash reports: %{public}@", log: OSLog.default, type: .error,
+             error.localizedDescription)
+    }
+  }
+
+  func deleteCrashReports() throws {
     let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     let crashReportsPath = documentsPath.appendingPathComponent("CrashReports")
-
-    do {
-      let files = try FileManager.default.contentsOfDirectory(
-        at: crashReportsPath, includingPropertiesForKeys: nil)
-      for file in files {
-        try FileManager.default.removeItem(at: file)
-      }
-    } catch {
-      os_log(
-        "Failed to clear crash reports: %{public}@", log: OSLog.default, type: .error,
-        error.localizedDescription)
+    guard FileManager.default.fileExists(atPath: crashReportsPath.path) else { return }
+    let files = try FileManager.default.contentsOfDirectory(
+      at: crashReportsPath, includingPropertiesForKeys: nil)
+    for file in files {
+      try FileManager.default.removeItem(at: file)
     }
   }
 }

@@ -27,6 +27,12 @@ final class FileStorageManagerTests: XCTestCase {
     // May be empty, but should not crash
   }
 
+  func testAppBackupRecognitionDoesNotMatchOtherJSONFiles() {
+    XCTAssertTrue(FileStorageManager.isAppBackup(URL(fileURLWithPath: "/tmp/backup_2026-12-02T12:00:00Z.json")))
+    XCTAssertFalse(FileStorageManager.isAppBackup(URL(fileURLWithPath: "/tmp/backup_notes.json")))
+    XCTAssertFalse(FileStorageManager.isAppBackup(URL(fileURLWithPath: "/tmp/backup_2026-12-02T12:00:00Z.txt")))
+  }
+
   func testScheduleAutomaticBackups() throws {
     let manager = try XCTUnwrap(self.fileStorageManager)
     manager.scheduleAutomaticBackups()

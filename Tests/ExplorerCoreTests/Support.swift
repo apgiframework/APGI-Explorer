@@ -32,9 +32,20 @@ final class ScriptedAdapter: ResearchUploadAdapter, @unchecked Sendable {
     switch step {
     case .fail: throw URLError(.notConnectedToInternet)
     case .ackMissing: return []
-    case .ack: return events.map { UploadAcknowledgement(eventKey: $0.eventKey, seqNo: $0.seqNo, payloadDigest: $0.payloadDigest, serverVerified: true) }
-    case .ackWrongDigest: return events.map { UploadAcknowledgement(eventKey: $0.eventKey, seqNo: $0.seqNo, payloadDigest: String(repeating: "0", count: 64), serverVerified: true) }
-    case .ackUnverified: return events.map { UploadAcknowledgement(eventKey: $0.eventKey, seqNo: $0.seqNo, payloadDigest: $0.payloadDigest, serverVerified: false) }
+    case .ack: return events
+      .map { UploadAcknowledgement(eventKey: $0.eventKey, seqNo: $0.seqNo, payloadDigest: $0.payloadDigest, serverVerified: true) }
+    case .ackWrongDigest: return events.map { UploadAcknowledgement(
+      eventKey: $0.eventKey,
+      seqNo: $0.seqNo,
+      payloadDigest: String(repeating: "0", count: 64),
+      serverVerified: true
+    ) }
+    case .ackUnverified: return events.map { UploadAcknowledgement(
+      eventKey: $0.eventKey,
+      seqNo: $0.seqNo,
+      payloadDigest: $0.payloadDigest,
+      serverVerified: false
+    ) }
     }
   }
 }

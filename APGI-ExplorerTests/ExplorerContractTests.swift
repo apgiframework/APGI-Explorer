@@ -2,6 +2,33 @@ import XCTest
 import UserNotifications
 @testable import APGI_Explorer
 
+final class StateParameterSummaryTests: XCTestCase {
+  func testConfusionShowsReadableValuesAndDescriptions() throws {
+    let state = try XCTUnwrap(PsychologicalState.exampleStates.first { $0.name == "Confusion" })
+    let summaries = StateParameterSummary.summaries(for: state.parameters)
+    XCTAssertEqual(summaries.count, 4)
+    XCTAssertTrue(summaries[1].value.contains("Moderate"))
+    XCTAssertTrue(summaries[1].value.contains("1.5"))
+    XCTAssertEqual(summaries[1].detail, "Diffused precision across alternatives")
+    XCTAssertTrue(summaries[2].value.contains("Unstable"))
+    XCTAssertTrue(summaries[3].value.contains("0.8"))
+    XCTAssertTrue(summaries[3].value.contains("1.2"))
+    for summary in summaries {
+      XCTAssertFalse(summary.value.contains("Optional("))
+      XCTAssertFalse(summary.value.contains("APGI_Explorer."))
+    }
+  }
+
+  func testAllExampleStatesHaveReadableParameterSummaries() {
+    for state in PsychologicalState.exampleStates {
+      let summaries = StateParameterSummary.summaries(for: state.parameters)
+      XCTAssertEqual(summaries.count, 4, state.name)
+      XCTAssertTrue(summaries.allSatisfy { !$0.value.isEmpty }, state.name)
+      XCTAssertTrue(summaries.allSatisfy { !$0.value.contains("Optional(") }, state.name)
+    }
+  }
+}
+
 @MainActor
 final class ExplorerContractTests: XCTestCase {
   private var complete: [Int: Int] { Dictionary(uniqueKeysWithValues: (1...35).map { ($0, 2) }) }
@@ -206,6 +233,25 @@ final class ExplorerAPIContractTests: XCTestCase {
 
 @MainActor
 final class ExplorerPersistenceTests: XCTestCase {
+  func testDeletePersonalDataRemovesProfilesAndSessions() async throws {
+    let storage = PersistenceController(inMemory: true)
+    let profile = QuizProfile(id: UUID(), name: "Delete test", dateCreated: Date(),
+                              dateModified: Date(), results: ["epsilon": 50])
+    try await storage.saveProfile(profile)
+    let model = QuizModel()
+    model.selectAnswer(for: 1, answer: 2)
+    try storage.savePersonalSession(model.snapshot(at: 0))
+    storage.beginPersonalDataDeletion()
+    XCTAssertThrowsError(try storage.savePersonalSession(model.snapshot(at: 0)))
+    try await storage.deletePersonalData()
+    storage.endPersonalDataDeletion()
+    let remaining = try await storage.fetchProfiles()
+    XCTAssertTrue(remaining.isEmpty)
+    let context = storage.container.newBackgroundContext()
+    let count = try await context.perform { try context.count(for: QuizSession.fetchRequest()) }
+    XCTAssertEqual(count, 0)
+  }
+
   func testPersonalJournalPersistsAndUpsertsWithoutLosingAnswerChanges() throws {
     let storage = PersistenceController(inMemory: true)
     let model = QuizModel()

@@ -84,7 +84,7 @@ class ContextualHelpManager: ObservableObject {
             steps: [
                 TutorialStep(
                     title: "Start the Quiz",
-                    content: "Tap the 'Start Quiz' button to begin your psychological assessment.",
+                    content: "Open the Quiz tab to begin or resume the questionnaire.",
                     highlightElement: "start_quiz_button"
                 ),
                 TutorialStep(
