@@ -20,9 +20,11 @@ jobs:
           python-version: '3.x'
       - name: Verify generated API catalogs against pinned OpenAPI
         run: python3 scripts/generate_api_client.py --check
+      - name: Verify pinned SSOT sources, illustration register and result provenance
+        run: python3 scripts/check_ssot_compliance.py
       - name: Generator, language-policy, Core Data model and privacy-draft tests
         working-directory: scripts
-        run: python3 -m unittest test_api_generation test_language_policy test_core_data_model test_privacy_draft test_validation_profile
+        run: python3 -m unittest test_api_generation test_language_policy test_core_data_model test_privacy_draft test_validation_profile test_ssot_compliance
       - name: Shared Swift/Python upload vectors are reproducible
         run: python3 scripts/generate_swift_vectors.py --check
       - name: Current Core Data model version contains the research outbox

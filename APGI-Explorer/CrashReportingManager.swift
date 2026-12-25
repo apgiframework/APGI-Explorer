@@ -1,5 +1,4 @@
 import Combine
-import Darwin
 import Foundation
 import os.log
 
@@ -10,64 +9,43 @@ import os.log
 // MARK: - Crash Reporting Manager
 
 class CrashReportingManager: ObservableObject {
-  static let shared = CrashReportingManager()
-
-  @Published var isEnabled = false
-
-  private init() {
-    self.setupCrashReporting()
-    self.loadSettings()
-  }
-
-  private func setupCrashReporting() {
-    // Set up crash reporting
+  static let shared: CrashReportingManager = {
+    let manager = CrashReportingManager()
+    // Foundation and Swift allocation are unsafe in a fatal signal handler.
+    // Leave native signals to the operating system.
     NSSetUncaughtExceptionHandler(handleUncaughtException)
+    return manager
+  }()
 
-    // Set up BSD signal handlers for common crash signals using proper C library signal()
-    // These are C-level signal handlers that will catch hard crashes (segfaults, illegal instructions, etc.)
-    // Note: signal() is from Darwin/Glibc C library, not our local stub
-    let signalResult1 = Darwin.signal(SIGABRT, handleSignal)
-    let signalResult2 = Darwin.signal(SIGILL, handleSignal)
-    let signalResult3 = Darwin.signal(SIGSEGV, handleSignal)
-    let signalResult4 = Darwin.signal(SIGFPE, handleSignal)
-    let signalResult5 = Darwin.signal(SIGBUS, handleSignal)
-    let signalResult6 = Darwin.signal(SIGPIPE, handleSignal)
+  @Published private(set) var isEnabled: Bool
+  private let defaults: UserDefaults
+  private let directory: URL?
 
-    // Log any failures to install signal handlers
-    let results = [
-      ("SIGABRT", signalResult1),
-      ("SIGILL", signalResult2),
-      ("SIGSEGV", signalResult3),
-      ("SIGFPE", signalResult4),
-      ("SIGBUS", signalResult5),
-      ("SIGPIPE", signalResult6)
-    ]
-
-    for (name, result) in results {
-      // Check if signal handler installation failed
-      // SIG_ERR is (void (*)(int))(-1), we compare the raw pointer value
-      let resultPtr = unsafeBitCast(result, to: UnsafeRawPointer.self)
-      let sigErrPtr = unsafeBitCast(SIG_ERR, to: UnsafeRawPointer.self)
-      if resultPtr == sigErrPtr {
-        os_log(
-          "Failed to install signal handler for %{public}@", log: OSLog.default, type: .error,
-          name)
-      }
-    }
+  init(defaults: UserDefaults = .standard,
+       documentsDirectory: URL? = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first) {
+    self.defaults = defaults
+    self.directory = documentsDirectory?.appendingPathComponent("CrashReports", isDirectory: true)
+    self.isEnabled = defaults.bool(forKey: "crashReportingConsent")
   }
 
-  private func loadSettings() {
-    self.isEnabled = UserDefaults.standard.bool(forKey: "crashReportingConsent")
+  private func reportFiles() throws -> [URL] {
+    guard let directory else { throw PersistenceControllerError.directoryAccessFailed }
+    return try ManagedFiles.matching(in: directory) { url in
+      let file = url.lastPathComponent
+      guard file.hasPrefix("crash_"), file.hasSuffix(".json"),
+            let timestamp = Double(file.dropFirst(6).dropLast(5)), timestamp.isFinite else { return false }
+      return file == "crash_\(timestamp).json"
+    }
   }
 
   func enableCrashReporting() {
     self.isEnabled = true
-    UserDefaults.standard.set(true, forKey: "crashReportingConsent")
+    defaults.set(true, forKey: "crashReportingConsent")
   }
 
   func disableCrashReporting() {
     self.isEnabled = false
-    UserDefaults.standard.set(false, forKey: "crashReportingConsent")
+    defaults.set(false, forKey: "crashReportingConsent")
   }
 
   func reportCrash(_ error: Error, context: String = "") {
@@ -118,16 +96,11 @@ class CrashReportingManager: ObservableObject {
 
     do {
       let data = try encoder.encode(report)
-      let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-      let crashReportsPath = documentsPath.appendingPathComponent("CrashReports")
-
-      // Create directory if it doesn't exist
-      try FileManager.default.createDirectory(
-        at: crashReportsPath, withIntermediateDirectories: true)
-
-      let fileURL = crashReportsPath.appendingPathComponent(
+      guard let directory else { throw PersistenceControllerError.directoryAccessFailed }
+      _ = try ManagedFiles.checkDirectory(directory, create: true)
+      let fileURL = directory.appendingPathComponent(
         "crash_\(report.timestamp.timeIntervalSince1970).json")
-      try data.write(to: fileURL)
+      try data.write(to: fileURL, options: .withoutOverwriting)
     } catch {
       os_log(
         "Failed to save crash report: %{public}@", log: OSLog.default, type: .error,
@@ -136,16 +109,7 @@ class CrashReportingManager: ObservableObject {
   }
 
   func getCrashReports() -> [CrashReport] {
-    let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-    let crashReportsPath = documentsPath.appendingPathComponent("CrashReports")
-
-    guard
-      let files = try? FileManager.default.contentsOfDirectory(
-        at: crashReportsPath,
-        includingPropertiesForKeys: nil)
-    else {
-      return []
-    }
+    guard let files = try? reportFiles() else { return [] }
 
     var reports: [CrashReport] = []
     let decoder = JSONDecoder()
@@ -176,12 +140,7 @@ class CrashReportingManager: ObservableObject {
   }
 
   func deleteCrashReports() throws {
-    let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-    let crashReportsPath = documentsPath.appendingPathComponent("CrashReports")
-    guard FileManager.default.fileExists(atPath: crashReportsPath.path) else { return }
-    let files = try FileManager.default.contentsOfDirectory(
-      at: crashReportsPath, includingPropertiesForKeys: nil)
-    for file in files {
+    for file in try reportFiles() {
       try FileManager.default.removeItem(at: file)
     }
   }
@@ -221,14 +180,4 @@ private func handleUncaughtException(exception: NSException) {
     ])
 
   CrashReportingManager.shared.reportCrash(error, context: "Uncaught Exception")
-}
-
-private func handleSignal(signal: Int32) {
-  let error = NSError(
-    domain: "Signal", code: Int(signal),
-    userInfo: [
-      NSLocalizedDescriptionKey: "Application received signal: \(signal)"
-    ])
-
-  CrashReportingManager.shared.reportCrash(error, context: "Signal Handler")
 }

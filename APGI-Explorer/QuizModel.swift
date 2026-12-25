@@ -62,6 +62,14 @@ class QuizModel: ObservableObject {
         Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
     }
 
+    func startNewSession() {
+        sessionID = UUID()
+        events.removeAll()
+        answers.removeAll()
+        startedAt = clock.now
+        presentQuestion(at: 0)
+    }
+
     func presentQuestion(at index: Int) {
         guard questions.indices.contains(index) else { return }
         currentQuestionIndex = index
@@ -165,60 +173,5 @@ struct QuizOption: Identifiable, Hashable {
     let id = UUID()
     let text: String
     let note: String
-    let scientificBasis: String?
-    let example: String?
-    let relatedStates: [Int]?
     let value: Int
-
-    init(
-        text: String,
-        note: String,
-        scientificBasis: String? = nil,
-        example: String? = nil,
-        relatedStates: [Int]? = nil,
-        value: Int
-    ) {
-        self.text = text
-        self.note = note
-        self.scientificBasis = scientificBasis
-        self.example = example
-        self.relatedStates = relatedStates
-        self.value = value
-    }
-
-    init(text: String, note: String, value: Int) {
-        self.init(
-            text: text, note: note, scientificBasis: nil, example: nil, relatedStates: nil, value: value
-        )
-    }
-
-    var tooltip: String {
-        let basis = self.scientificBasis ?? "Additional scientific context is being compiled."
-        let exampleText = self.example.map { "Example: \($0)\n" } ?? ""
-        let related = self.relatedStates?
-            .map { getStateName($0) }
-            .filter { !$0.isEmpty }
-            .joined(separator: ", ")
-        let relatedText = related ?? "No specific states linked yet."
-
-        return """
-        This response suggests: \(self.note)
-
-        Scientific basis: \(basis)
-
-        \(exampleText)People who select this often experience: \(relatedText)
-        """
-    }
-
-    static func == (lhs: QuizOption, rhs: QuizOption) -> Bool {
-        lhs.id == rhs.id
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(self.id)
-    }
-}
-
-private func getStateName(_ id: Int) -> String {
-    PsychologicalState.exampleStates.first { $0.id == id }?.name ?? "State \(id)"
 }

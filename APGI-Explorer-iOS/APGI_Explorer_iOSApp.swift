@@ -135,7 +135,9 @@ struct iOSMainTabView: View {
         }
         .tag(2)
 
-      SettingsView()
+      NavigationStack {
+        SettingsView()
+      }
         .tabItem {
           Image(systemName: "gearshape")
           Text("Settings")

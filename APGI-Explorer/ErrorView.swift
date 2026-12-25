@@ -183,7 +183,7 @@ struct ErrorView: View {
           .accessibilityHint("Close this error message")
         }
 
-        Button("Show Details") {
+        Button(self.showingDetails ? "Hide Details" : "Show Details") {
           HapticFeedback.shared.selectionChanged()
           self.showingDetails.toggle()
         }
@@ -210,7 +210,6 @@ struct ErrorView: View {
             DetailRow(label: "Error Type", value: String(describing: type(of: self.error)))
             DetailRow(label: "Severity", value: String(describing: self.error.severity))
             DetailRow(label: "Retryable", value: self.error.isRetryable ? "Yes" : "No")
-            DetailRow(label: "Error Code", value: "\(type(of: self.error))")
           }
         }
         .padding()
@@ -237,8 +236,6 @@ struct ErrorView: View {
     .padding()
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .animation(.easeInOut(duration: ColorConstants.animationDuration), value: self.showingDetails)
-    .onAppear {
-    }
   }
 
   private var colorForSeverity: Color {

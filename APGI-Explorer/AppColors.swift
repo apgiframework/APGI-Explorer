@@ -383,12 +383,12 @@ extension View {
       ))
   }
 
-  func focusIndicator<T: View>(_ isFocused: FocusState<Bool>.Binding) -> some View {
+  func focusIndicator(_ isFocused: FocusState<Bool>.Binding) -> some View {
     self.modifier(
       FocusIndicatorModifier(isFocused: isFocused, cornerRadius: LayoutConstants.cardCornerRadius))
   }
 
-  func enhancedFocusIndicator<T: View>(
+  func enhancedFocusIndicator(
     _ isFocused: FocusState<Bool>.Binding, style: EnhancedFocusIndicatorModifier.FocusStyle,
     colorSchemeContrast: ColorSchemeContrast = .standard
   ) -> some View {
@@ -537,11 +537,11 @@ struct ToastContainer: ViewModifier {
                 )
               )
               .padding(.top, LayoutConstants.largeSpacing)
-              .onAppear {
-                DispatchQueue.main.asyncAfter(deadline: .now() + toast.duration) {
-                  withAnimation(.easeInOut(duration: 0.3)) {
-                    self.toast = nil
-                  }
+              .task(id: toast.id) {
+                do { try await Task.sleep(for: .seconds(toast.duration)) } catch { return }
+                guard self.toast?.id == toast.id else { return }
+                withAnimation(.easeInOut(duration: 0.3)) {
+                  self.toast = nil
                 }
               }
             Spacer()

@@ -38,6 +38,8 @@ struct IntroView: View {
 
             Text("This local questionnaire summarises your answers. It is not a validated psychological test or a diagnostic tool.")
               .font(.body)
+            Text(ScientificProvenance.scopeNotice)
+              .font(.subheadline).foregroundStyle(.secondary)
           }
         }
 
@@ -84,23 +86,23 @@ struct IntroView: View {
         }
 
         // Benefits section
-        InfoCard(title: NSLocalizedString("intro_benefits_title", comment: "")) {
+        InfoCard(title: "In this app") {
           VStack(spacing: LayoutConstants.smallSpacing) {
             BenefitItem(
               symbol: "lightbulb.fill",
-              text: NSLocalizedString("intro_benefit1", comment: "")
+              text: "Reflect on your recent experiences"
             )
             BenefitItem(
               symbol: "chart.bar.fill",
-              text: NSLocalizedString("intro_benefit2", comment: "")
+              text: "Read your response summaries"
             )
             BenefitItem(
               symbol: "person.2.fill",
-              text: NSLocalizedString("intro_benefit3", comment: "")
+              text: "Compare two saved profiles"
             )
             BenefitItem(
               symbol: "gearshape.fill",
-              text: NSLocalizedString("intro_benefit4", comment: "")
+              text: "Review privacy settings"
             )
           }
         }
@@ -111,7 +113,7 @@ struct IntroView: View {
             self.showQuiz = true
           },
           label: {
-            Text(NSLocalizedString("intro_begin_assessment", comment: ""))
+            Text("Start Quiz")
               .font(.headline)
               .foregroundColor(.white)
               .frame(maxWidth: .infinity)
@@ -133,11 +135,11 @@ struct IntroView: View {
 
         // Footer
         VStack(spacing: 8) {
-          Text(NSLocalizedString("intro_footer_confidential", comment: ""))
+          Text("Personal answers stay on this device.")
             .font(.footnote)
             .foregroundColor(.secondary)
 
-          Text(NSLocalizedString("intro_footer_copyright", comment: ""))
+          Text("APGI Explorer")
             .font(.caption)
             .foregroundColor(.secondary)
         }
@@ -145,7 +147,7 @@ struct IntroView: View {
       .padding()
       .appNavigationActions()
     }
-    .navigationTitle(NSLocalizedString("intro_navigation_title", comment: ""))
+    .navigationTitle("Introduction")
     #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
     #endif

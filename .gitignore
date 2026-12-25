@@ -88,3 +88,11 @@ xcuserdata/
 # SwiftPM (portable core)
 .build/
 .swiftpm/
+
+# Reproducible Python bytecode is not source or release evidence.
+__pycache__/
+*.pyc
+
+# Design and TODO files
+APGI-MacOS-Design-Guide.md
+TODO.md

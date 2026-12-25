@@ -12,8 +12,24 @@ extension Color {
     static let workspacePurple = Color(hex: "6633CC")
     static let neuromodGreen = Color(hex: "008866")
     static let inactiveSlate = Color(hex: "6B7280")
-    static let spaceBlack = Color(hex: "FFFFFF")
-    static let darkNavy = Color(hex: "F3F4F6")
+    /// Kept under its legacy name so existing screens use the system surface
+    /// appropriate to the active appearance instead of a fixed white fill.
+    static var spaceBlack: Color {
+        #if os(macOS)
+            Color(NSColor.windowBackgroundColor)
+        #else
+            Color(UIColor.systemBackground)
+        #endif
+    }
+
+    /// A subtle adaptive surface for separators and grouped content.
+    static var darkNavy: Color {
+        #if os(macOS)
+            Color(NSColor.controlBackgroundColor)
+        #else
+            Color(UIColor.secondarySystemBackground)
+        #endif
+    }
     // MARK: - Legacy Brand Color Aliases
     static let apgiBlue = thresholdBlue
     static let apgiPurple = workspacePurple

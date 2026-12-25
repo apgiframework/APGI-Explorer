@@ -1,49 +1,27 @@
 import Combine
 import CoreData
 import Foundation
-import OSLog
 
 extension CodingUserInfoKey {
   static let managedObjectContext = CodingUserInfoKey(rawValue: "managedObjectContext")
 }
 
-enum SecurityManagerError: Error {
-  case persistenceLoadFailed(Error)
-}
-
 @MainActor class SecurityManager: ObservableObject {
-  static let shared = SecurityManager()
+  static let shared = SecurityManager(keychain: .shared)
 
-  private let keychain = KeychainManager.shared
-  private var persistentContainer: NSPersistentContainer?
-  private var isConfigured = false
+  private let keychain: KeychainManager
+  // Legacy Keychain profiles must never insert objects into the user's live profile store.
+  private lazy var decodingStore = PersistenceController(inMemory: true)
 
-  private init() {
+  init(keychain: KeychainManager) {
+    self.keychain = keychain
   }
 
-  func ensureConfigured() async {
-    guard !self.isConfigured else { return }
-
-    let pc = NSPersistentContainer(name: "APGISignature")
-    await withCheckedContinuation { cont in
-      pc.loadPersistentStores { _, error in
-        if let error {
-          os_log(OSLogType.fault, "Core Data load failed: %@", error.localizedDescription)
-          let mem = NSPersistentContainer(name: "APGISignature")
-          mem.persistentStoreDescriptions.first?.type = NSInMemoryStoreType
-          mem.loadPersistentStores { _, _ in cont.resume() }
-          self.persistentContainer = mem
-        } else {
-          self.persistentContainer = pc
-          cont.resume()
-        }
-      }
-    }
-    self.isConfigured = true
-  }
-
-  func configure() async {
-    await self.ensureConfigured()
+  private func decodeUserProfile(_ data: Data) throws -> ProfileEntity {
+    guard let contextKey = CodingUserInfoKey.managedObjectContext else { throw DecodingError.missingContext }
+    let decoder = JSONDecoder()
+    decoder.userInfo[contextKey] = decodingStore.container.viewContext
+    return try decoder.decode(ProfileEntity.self, from: data)
   }
 
   enum SecurityKeys {
@@ -63,7 +41,7 @@ enum SecurityManagerError: Error {
   }
 
   private func containsKey(_ key: String) throws -> Bool {
-    self.keychain.contains(forKey: key)
+    try self.keychain.contains(forKey: key)
   }
 
   private func deleteKey(_ key: String) throws {
@@ -96,12 +74,7 @@ enum SecurityManagerError: Error {
       return nil
     }
     let data = try self.retrieveData(forKey: SecurityKeys.userProfile)
-    let decoder = JSONDecoder()
-    if let contextKey = CodingUserInfoKey.managedObjectContext,
-      let context = self.persistentContainer?.viewContext {
-      decoder.userInfo[contextKey] = context
-    }
-    return try decoder.decode(ProfileEntity.self, from: data)
+    return try decodeUserProfile(data)
   }
 
   func storeAppSettings(_ settings: [String: Any]) async throws {
@@ -225,12 +198,7 @@ extension SecurityManager {
 
   func importSecureData(_ data: [String: Any]) async throws {
     if let profileData = data["userProfile"] as? Data {
-      let decoder = JSONDecoder()
-      if let contextKey = CodingUserInfoKey.managedObjectContext,
-        let context = self.persistentContainer?.viewContext {
-        decoder.userInfo[contextKey] = context
-      }
-      let profile = try decoder.decode(ProfileEntity.self, from: profileData)
+      let profile = try decodeUserProfile(profileData)
       try await self.storeUserProfile(profile)
     }
 

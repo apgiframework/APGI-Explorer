@@ -1,0 +1,41 @@
+{
+  "schema": "explorer-ssot-approvals/1",
+  "note": "Agents cannot supply or upgrade human decisions. Bind each approval to source-build-manifest.json source_tree_sha256; retain review artifacts.",
+  "decisions": {
+    "scientific_scope": {
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "source_tree_sha256": null,
+      "evidence": null
+    },
+    "independent_scientific_review": {
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "source_tree_sha256": null,
+      "evidence": null
+    },
+    "privacy_retention": {
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "source_tree_sha256": null,
+      "evidence": null
+    },
+    "release_owner": {
+      "decision": "pending",
+      "reviewer": null,
+      "date": null,
+      "source_tree_sha256": null,
+      "evidence": null
+    }
+  },
+  "release": {
+    "immutable_tag": null,
+    "archive_doi": null,
+    "binary_sha256": null,
+    "verification_artifact": null,
+    "binary_path": null
+  }
+}

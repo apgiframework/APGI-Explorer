@@ -127,9 +127,9 @@ struct ProgressRingView: View {
   let lineWidth: CGFloat
 
   init(progress: Double, message: String? = nil, lineWidth: CGFloat = 8) {
-    self.progress = progress
+    self.progress = progress.isFinite ? min(1, max(0, progress)) : 0
     self.message = message
-    self.lineWidth = lineWidth
+    self.lineWidth = lineWidth.isFinite ? max(0, lineWidth) : 0
   }
 
   var body: some View {

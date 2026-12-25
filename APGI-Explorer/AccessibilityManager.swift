@@ -6,7 +6,6 @@ import SwiftUI
 #endif
 #if os(macOS)
   import AppKit
-  import ApplicationServices
 #endif
 
 // MARK: - Accessibility Manager
@@ -106,9 +105,7 @@ class AccessibilityManager: ObservableObject {
     #if os(macOS)
       self.reducedMotionEnabled = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
       self.highContrastEnabled = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-      let options =
-        [kAXTrustedCheckOptionPrompt.takeRetainedValue() as String: false] as CFDictionary
-      self.voiceOverEnabled = AXIsProcessTrustedWithOptions(options)
+      self.voiceOverEnabled = NSWorkspace.shared.isVoiceOverEnabled
       self.preferredContentSize = .medium
       self.largeTextEnabled = false
     #endif
@@ -266,7 +263,7 @@ struct AccessibleButtonStyle: ButtonStyle {
               .stroke(Color.white, lineWidth: self.isHighContrast ? 2 : 0)
           )
       )
-      .foregroundColor(self.isHighContrast ? Color.white : Color.white)
+      .foregroundColor(Color.white)
       .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
       .animation(AccessibleAnimation.defaultAnimation(), value: configuration.isPressed)
   }
@@ -385,9 +382,9 @@ struct AccessibleProgressView: View {
   let total: Double
   let label: String
 
-  private var percentage: Double {
-    guard self.total > 0 else { return 0 }
-    return (self.progress / self.total) * 100
+  private var fraction: Double {
+    guard total.isFinite, total > 0, progress.isFinite else { return 0 }
+    return min(max(0, progress), total) / total
   }
 
   var body: some View {
@@ -396,12 +393,12 @@ struct AccessibleProgressView: View {
         .font(.caption)
         .foregroundColor(AccessibleColors.secondaryText)
 
-      ProgressView(value: self.progress, total: self.total)
+      ProgressView(value: fraction)
         .progressViewStyle(
           LinearProgressViewStyle(tint: AccessibleColors.accent)
         )
-        .accessibilityLabel("\(self.label): \(Int(self.percentage)) percent complete")
-        .accessibilityValue("\(Int(self.percentage)) percent")
+        .accessibilityLabel("\(self.label): \(Int(fraction * 100)) percent complete")
+        .accessibilityValue("\(Int(fraction * 100)) percent")
     }
   }
 }
@@ -547,6 +544,8 @@ extension View {
 
 enum AccessibilityHelper {
   static func announceProgress(_ current: Int, total: Int, item: String) {
+    guard total > 0 else { return }
+    let current = min(max(0, current), total)
     let percentage = Int((Double(current) / Double(total)) * 100)
     let message = "\(item) \(current) of \(total), \(percentage) percent complete"
     AccessibilityManager.shared.announce(message)

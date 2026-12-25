@@ -73,6 +73,27 @@ final class CredentialTests: XCTestCase {
     XCTAssertEqual(refresher.calls, 1)
   }
 
+  func testAllWaitersSeeRefreshSaveFailure() async throws {
+    struct FailingStore: ResearchCredentialStoring {
+      func load() throws -> ResearchCredentials? {
+        ResearchCredentials(accessToken: "old", refreshToken: "refresh", accessExpiry: .distantPast)
+      }
+      func save(_ credentials: ResearchCredentials) throws { throw CocoaError(.fileWriteNoPermission) }
+      func clear() throws {}
+    }
+    let manager = ResearchCredentialManager(store: FailingStore(), refresher: Refresher())
+    await withTaskGroup(of: Bool.self) { group in
+      for _ in 0..<8 {
+        group.addTask {
+          do { _ = try await manager.validAccessToken(); return false } catch {
+            return (error as? CocoaError)?.code == .fileWriteNoPermission
+          }
+        }
+      }
+      for await failed in group { XCTAssertTrue(failed) }
+    }
+  }
+
   func testRejectedRefreshClearsCredentials() async throws {
     let fixture = try setup(expiring: -10)
     let manager = fixture.manager

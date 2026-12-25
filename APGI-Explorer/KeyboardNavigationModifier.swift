@@ -26,19 +26,13 @@ struct KeyboardNavigationModifier: ViewModifier {
         return .handled
       }
       .onKeyPress(.return) {
+        guard (0..<max(0, self.totalItems)).contains(self.currentIndex) else { return .ignored }
         self.onSelect(self.currentIndex)
         return .handled
       }
       .onKeyPress(.space) {
+        guard (0..<max(0, self.totalItems)).contains(self.currentIndex) else { return .ignored }
         self.onSelect(self.currentIndex)
-        return .handled
-      }
-      .onKeyPress(.tab) {
-        self.navigateUp()
-        return .handled
-      }
-      .onKeyPress(.tab) {
-        self.navigateDown()
         return .handled
       }
       .onKeyPress("j") {
@@ -182,7 +176,8 @@ struct QuizViewWithKeyboard: View {
 
   private func selectAnswer(_ index: Int) {
     self.updateSelection(to: index)
-    self.quizModel.selectAnswer(index)
+    guard let question = currentQuestion, question.options.indices.contains(index) else { return }
+    self.quizModel.selectAnswer(question.options[index].value)
   }
 
   private func moveSelection(isMovingUp: Bool, totalOptions: Int) {
@@ -230,7 +225,10 @@ struct AnswerButton: View {
   @FocusState private var isFocused: Bool
 
   var body: some View {
-    Button(action: self.action) {
+    Button {
+      HapticFeedback.shared.selectionChanged()
+      self.action()
+    } label: {
       HStack {
         Text("\(self.index + 1).")
           .fontWeight(.semibold)
@@ -250,10 +248,6 @@ struct AnswerButton: View {
     .accessibilityLabel("Option \(self.index + 1): \(self.text)")
     .accessibilityHint(self.isSelected ? "Selected answer" : "Tap to select this answer")
     .accessibilityAddTraits(self.isSelected ? .isSelected : [])
-    .onTapGesture {
-      HapticFeedback.shared.selectionChanged()
-      self.action()
-    }
   }
 }
 
@@ -382,72 +376,5 @@ struct ProfileRow: View {
     .onTapGesture {
       HapticFeedback.shared.selectionChanged()
     }
-  }
-}
-
-// MARK: - Global Keyboard Shortcuts
-
-struct GlobalKeyboardShortcuts: ViewModifier {
-  @ObservedObject var profileManager: ProfileManager
-
-  func body(content: Content) -> some View {
-    content
-      .onKeyPress(KeyEquivalent("n")) {
-        self.createNewProfile()
-        return .handled
-      }
-      .onKeyPress(KeyEquivalent("s")) {
-        self.saveCurrentProfile()
-        return .handled
-      }
-      .onKeyPress(KeyEquivalent("f")) {
-        self.focusSearch()
-        return .handled
-      }
-      .onKeyPress(KeyEquivalent(",")) {
-        self.openSettings()
-        return .handled
-      }
-      .onKeyPress(KeyEquivalent("q")) {
-        self.quitApp()
-        return .handled
-      }
-  }
-
-  private func createNewProfile() {
-    Task {
-      _ = try? await self.profileManager.createProfile(name: "New Profile", results: [:])
-    }
-  }
-
-  private func saveCurrentProfile() {
-    guard let profile = profileManager.currentProfile else { return }
-    Task {
-      try? await self.profileManager.updateProfile(profile)
-    }
-  }
-
-  private func focusSearch() {
-    // Implement search focus
-  }
-
-  private func openSettings() {
-    #if os(macOS)
-      WindowManager.shared.openWindow(type: .settings) {
-        SettingsView()
-      }
-    #endif
-  }
-
-  private func quitApp() {
-    #if os(macOS)
-      NSApplication.shared.terminate(nil)
-    #endif
-  }
-}
-
-extension View {
-  func withGlobalKeyboardShortcuts(profileManager: ProfileManager) -> some View {
-    modifier(GlobalKeyboardShortcuts(profileManager: profileManager))
   }
 }

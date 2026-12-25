@@ -1,6 +1,20 @@
 import Charts
 import SwiftUI
 
+extension ComparisonScore {
+  static func rows(_ first: QuizProfile, _ second: QuizProfile) -> [ComparisonScore] {
+    let fields = [
+      (ScoreLabels.reactivity, "epsilon"),
+      (ScoreLabels.prioritisation, "precision"),
+      (ScoreLabels.threshold, "threshold"),
+      (ScoreLabels.bodySignal, "somatic")
+    ]
+    return fields.map { label, key in
+      ComparisonScore(category: label, value1: first.results[key] ?? 0, value2: second.results[key] ?? 0)
+    }
+  }
+}
+
 // MARK: - Radar Comparison Chart
 
 /// Shared canvas coordinates keep grid, axes, data and labels aligned.
@@ -11,6 +25,8 @@ nonisolated struct RadarComparisonGeometry {
   let sideLabelWidth: CGFloat
 
   init(size: CGSize) {
+    let size = CGSize(width: size.width.isFinite ? max(0, size.width) : 0,
+                      height: size.height.isFinite ? max(0, size.height) : 0)
     self.size = size
     center = CGPoint(x: size.width / 2, y: size.height / 2)
     sideLabelWidth = min(160, size.width * 0.22)
@@ -24,7 +40,7 @@ nonisolated struct RadarComparisonGeometry {
   }
 
   func labelFrame(axis: Int) -> CGRect {
-    let verticalWidth = min(260, size.width - 32)
+    let verticalWidth = min(260, max(0, size.width - 32))
     switch axis {
     case 0:
       return CGRect(x: center.x - verticalWidth / 2, y: center.y - radius - 50, width: verticalWidth, height: 44)
@@ -39,69 +55,26 @@ nonisolated struct RadarComparisonGeometry {
 }
 
 struct RadarComparisonChart: View {
+  @AppStorage("showChartGrid") private var showChartGrid = true
   let profile1: QuizProfile
   let profile2: QuizProfile
 
-  private var apgiProfile1: APGIProfile {
-    QuizModel.calculateAPGIProfile(from: self.profile1.results)
-  }
-
-  private var apgiProfile2: APGIProfile {
-    QuizModel.calculateAPGIProfile(from: self.profile2.results)
-  }
-
-  /// Real data from profiles
-  private var data: [RadarData] {
-    let categories = [
-      ScoreLabels.reactivity,
-      ScoreLabels.prioritisation,
-      ScoreLabels.threshold,
-      ScoreLabels.bodySignal
-    ]
-
-    return categories.enumerated().map { index, category in
-      let value1: Double
-      let value2: Double
-
-      switch index {
-      case 0:  // Epsilon
-        value1 = self.apgiProfile1.epsilon
-        value2 = self.apgiProfile2.epsilon
-      case 1:  // Precision
-        value1 = self.apgiProfile1.precision
-        value2 = self.apgiProfile2.precision
-      case 2:  // Threshold
-        value1 = self.apgiProfile1.threshold
-        value2 = self.apgiProfile2.threshold
-      case 3:  // score group
-        value1 = self.apgiProfile1.somaticBias
-        value2 = self.apgiProfile2.somaticBias
-      default:
-        value1 = 50
-        value2 = 50
-      }
-
-      return RadarData(
-        category: category,
-        value1: value1,
-        value2: value2
-      )
-    }
-  }
-
   var body: some View {
+    let data = ComparisonScore.rows(profile1, profile2)
     VStack(spacing: 16) {
       GeometryReader { proxy in
         let geometry = RadarComparisonGeometry(size: proxy.size)
         ZStack {
-          ForEach(1...5, id: \.self) { level in
-            Circle()
-              .stroke(Color.gray.opacity(0.15), lineWidth: 1)
-              .frame(width: geometry.radius * CGFloat(level) * 0.4,
-                     height: geometry.radius * CGFloat(level) * 0.4)
-              .position(geometry.center)
-          }
+          if showChartGrid {
+            ForEach(1...5, id: \.self) { level in
+              Circle()
+                .stroke(Color.gray.opacity(0.15), lineWidth: 1)
+                .frame(width: geometry.radius * CGFloat(level) * 0.4,
+                       height: geometry.radius * CGFloat(level) * 0.4)
+                .position(geometry.center)
+            }
 
+          }
           ForEach(0..<4, id: \.self) { axis in
             Path { path in
               path.move(to: geometry.center)
@@ -110,14 +83,14 @@ struct RadarComparisonChart: View {
             .stroke(Color.gray.opacity(0.25), lineWidth: 1)
           }
 
-          profilePolygon(values: data.map(\.value1), geometry: geometry, color: .blue)
-          profilePolygon(values: data.map(\.value2), geometry: geometry, color: .orange)
+          profilePolygon(values: data.map { Double($0.value1) }, geometry: geometry, color: .blue)
+          profilePolygon(values: data.map { Double($0.value2) }, geometry: geometry, color: .orange)
 
           ForEach(Array(data.enumerated()), id: \.offset) { axis, item in
             Circle().fill(Color.blue).frame(width: 8, height: 8)
-              .position(geometry.point(axis: axis, score: item.value1))
+              .position(geometry.point(axis: axis, score: Double(item.value1)))
             Circle().fill(Color.orange).frame(width: 8, height: 8)
-              .position(geometry.point(axis: axis, score: item.value2))
+              .position(geometry.point(axis: axis, score: Double(item.value2)))
 
             let labelFrame = geometry.labelFrame(axis: axis)
             Text(item.category)
@@ -128,7 +101,7 @@ struct RadarComparisonChart: View {
               .position(x: labelFrame.midX, y: labelFrame.midY)
           }
         }
-        .frame(width: proxy.size.width, height: proxy.size.height)
+        .frame(width: geometry.size.width, height: geometry.size.height)
       }
 
       HStack(spacing: 30) {
@@ -168,35 +141,18 @@ struct BarComparisonChart: View {
   let profile1: QuizProfile
   let profile2: QuizProfile
 
-  private var apgiProfile1: APGIProfile {
-    QuizModel.calculateAPGIProfile(from: self.profile1.results)
-  }
-
-  private var apgiProfile2: APGIProfile {
-    QuizModel.calculateAPGIProfile(from: self.profile2.results)
-  }
-
-  /// Real data from profiles
-  private var data: [BarData] {
-    [
-      (ScoreLabels.reactivity, Int(self.apgiProfile1.epsilon), Int(self.apgiProfile2.epsilon)),
-      (ScoreLabels.prioritisation, Int(self.apgiProfile1.precision), Int(self.apgiProfile2.precision)),
-      (ScoreLabels.threshold, Int(self.apgiProfile1.threshold), Int(self.apgiProfile2.threshold)),
-      (ScoreLabels.bodySignal, Int(self.apgiProfile1.somaticBias), Int(self.apgiProfile2.somaticBias))
-    ].map { BarData(category: $0.0, value1: $0.1, value2: $0.2) }
-  }
-
   var body: some View {
+    let data = ComparisonScore.rows(profile1, profile2)
     VStack {
       Chart {
-        ForEach(self.data) { item in
+        ForEach(data) { item in
           // Profile 1 bars
           BarMark(
             x: .value("Category", item.category),
             y: .value("Value", item.value1)
           )
           .foregroundStyle(Color.blue.gradient)
-          .position(by: .value("Profile", self.profile1.name))
+          .position(by: .value("Profile", "Profile 1"))
 
           // Profile 2 bars
           BarMark(
@@ -204,7 +160,7 @@ struct BarComparisonChart: View {
             y: .value("Value", item.value2)
           )
           .foregroundStyle(Color.orange.gradient)
-          .position(by: .value("Profile", self.profile2.name))
+          .position(by: .value("Profile", "Profile 2"))
         }
       }
       .chartXAxis {
@@ -220,7 +176,7 @@ struct BarComparisonChart: View {
       }
       .chartLegend(position: .top, alignment: .center) {
         HStack(spacing: 20) {
-          ForEach([(Color.blue, self.profile1.name), (Color.orange, self.profile2.name)], id: \.1) { color, label in
+          ForEach([(Color.blue, self.profile1.name), (Color.orange, self.profile2.name)], id: \.0) { color, label in
             HStack(spacing: 6) {
               Rectangle()
                 .fill(color)
@@ -247,67 +203,34 @@ struct LineComparisonChart: View {
   let profile1: QuizProfile
   let profile2: QuizProfile
 
-  private var apgiProfile1: APGIProfile {
-    QuizModel.calculateAPGIProfile(from: self.profile1.results)
-  }
-
-  private var apgiProfile2: APGIProfile {
-    QuizModel.calculateAPGIProfile(from: self.profile2.results)
-  }
-
-  /// Real data from profiles - showing parameter progression
-  private var data: [LineData] {
-    let parameters = [
-      ScoreLabels.reactivity,
-      ScoreLabels.prioritisation,
-      ScoreLabels.threshold,
-      ScoreLabels.bodySignal
-    ]
-    let values1 = [
-      apgiProfile1.epsilon, self.apgiProfile1.precision, self.apgiProfile1.threshold,
-      self.apgiProfile1.somaticBias
-    ]
-    let values2 = [
-      apgiProfile2.epsilon, self.apgiProfile2.precision, self.apgiProfile2.threshold,
-      self.apgiProfile2.somaticBias
-    ]
-
-    return parameters.enumerated().map { index, parameter in
-      LineData(
-        period: parameter,
-        value1: Int(values1[index]),
-        value2: Int(values2[index])
-      )
-    }
-  }
-
   var body: some View {
+    let data = ComparisonScore.rows(profile1, profile2)
     VStack {
       Chart {
         // Profile 1 line
-        ForEach(self.data) { item in
+        ForEach(data) { item in
           LineMark(
-            x: .value("Period", item.period),
+            x: .value("Category", item.category),
             y: .value("Score", item.value1)
           )
           .foregroundStyle(Color.blue.gradient)
           .symbol(Circle().strokeBorder(lineWidth: 1))
           .interpolationMethod(.catmullRom)
         }
-        .foregroundStyle(by: .value("Profile", self.profile1.name))
+        .foregroundStyle(by: .value("Profile", "Profile 1"))
         .lineStyle(StrokeStyle(lineWidth: 3))
 
         // Profile 2 line
-        ForEach(self.data) { item in
+        ForEach(data) { item in
           LineMark(
-            x: .value("Period", item.period),
+            x: .value("Category", item.category),
             y: .value("Score", item.value2)
           )
           .foregroundStyle(Color.orange.gradient)
           .symbol(Circle().strokeBorder(lineWidth: 1))
           .interpolationMethod(.catmullRom)
         }
-        .foregroundStyle(by: .value("Profile", self.profile2.name))
+        .foregroundStyle(by: .value("Profile", "Profile 2"))
         .lineStyle(StrokeStyle(lineWidth: 3))
       }
       .chartXAxis {
@@ -323,7 +246,7 @@ struct LineComparisonChart: View {
       }
       .chartLegend(position: .top, alignment: .center) {
         HStack(spacing: 20) {
-          ForEach([(Color.blue, self.profile1.name), (Color.orange, self.profile2.name)], id: \.1) { color, label in
+          ForEach([(Color.blue, self.profile1.name), (Color.orange, self.profile2.name)], id: \.0) { color, label in
             HStack(spacing: 6) {
               Rectangle()
                 .fill(color)
@@ -350,41 +273,12 @@ struct ComparisonTableView: View {
   let profile1: QuizProfile
   let profile2: QuizProfile
 
-  private var apgiProfile1: APGIProfile {
-    QuizModel.calculateAPGIProfile(from: self.profile1.results)
-  }
-
-  private var apgiProfile2: APGIProfile {
-    QuizModel.calculateAPGIProfile(from: self.profile2.results)
-  }
-
-  private var tableData: [[String]] {
-    [
-      ["Parameter", self.profile1.name, self.profile2.name],
-      [
-        ScoreLabels.reactivity, String(format: "%.2f", self.apgiProfile1.epsilon),
-        String(format: "%.2f", self.apgiProfile2.epsilon)
-      ],
-      [
-        ScoreLabels.prioritisation, String(format: "%.2f", self.apgiProfile1.precision),
-        String(format: "%.2f", self.apgiProfile2.precision)
-      ],
-      [
-        ScoreLabels.threshold, String(format: "%.2f", self.apgiProfile1.threshold),
-        String(format: "%.2f", self.apgiProfile2.threshold)
-      ],
-      [
-        ScoreLabels.bodySignal, String(format: "%.2f", self.apgiProfile1.somaticBias),
-        String(format: "%.2f", self.apgiProfile2.somaticBias)
-      ]
-    ]
-  }
-
   var body: some View {
+    let data = ComparisonScore.rows(profile1, profile2)
     VStack(spacing: 0) {
       // Header
       HStack(spacing: 0) {
-        ForEach(self.tableData[0], id: \.self) { header in
+        ForEach(Array(["Parameter", profile1.name, profile2.name].enumerated()), id: \.offset) { _, header in
           Text(header)
             .font(.headline)
             .foregroundColor(.white)
@@ -396,7 +290,8 @@ struct ComparisonTableView: View {
       .cornerRadius(8)
 
       // Data rows
-      ForEach(Array(self.tableData.dropFirst().enumerated()), id: \.offset) { index, row in
+      ForEach(Array(data.enumerated()), id: \.element.id) { index, item in
+        let row = [item.category, String(item.value1), String(item.value2)]
         HStack(spacing: 0) {
           ForEach(Array(row.enumerated()), id: \.offset) { _, value in
             Text(value)

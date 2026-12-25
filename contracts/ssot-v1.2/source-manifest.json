@@ -1,0 +1,143 @@
+{
+  "schema": "apgi-source-manifest/2",
+  "note": "Source documents are traced, never overwritten, and never committed: this public repository stores only their sha256 and revision. extract_sources.py --corpus DIR locates each file by sha256, so a changed document is detected as a pin mismatch. A used source with a null sha256 is reported as UNPINNED. Published sources are the Zenodo release cited in 'release'. 'file' names the deposit file that each pin is byte-identical to (B-16 task 23, round 92); 'corpus_file' keeps the name of the older corpus copy, whose 'Version 1.0' does not describe its v1.1 content.",
+  "release": {
+    "name": "APGI series, Zenodo release v1.1",
+    "date": "2026-10-22",
+    "doi": "10.5281/zenodo.23551315",
+    "concept_doi": "10.5281/zenodo.21632263",
+    "sha256sums": "verification/data/zenodo-v1.1-SHA256SUMS.txt",
+    "sha256sums_sha256": "88be903bcb103f6b02c57645f302f686164b0f2dfe354c1564b82c365d7b6182",
+    "note": "Round 80 (F33): 23551315 is the v1.1 version DOI and 21632263 the concept DOI (D13 corrected the SSOT; this record had them swapped). The deposit manifest is committed verbatim; release_corpus.py checks every PDF source pin against it."
+  },
+  "precedence": [
+    "SRC-NOTATION",
+    "SRC-MATHSPEC",
+    "SRC-DYN",
+    "SRC-OSF",
+    "SRC-PRED-REG",
+    "SRC-MATHSPEC-V12D",
+    "SRC-SSOT-V12D"
+  ],
+  "precedence_rule": "On notation, symbols and units the Notation Appendix governs; on equations and numerical worked values the Mathematical Specification governs; pre-registered criteria follow the OSF pre-registration. Unpublished drafts rank last.",
+  "sources": [
+    {
+      "id": "SRC-NOTATION",
+      "title": "APGI Notation Appendix",
+      "kind": "pdf",
+      "revision": "v1.1 (2026-10-22)",
+      "file": "APGI-Notation-Appendix.pdf",
+      "corpus_file": "Pesochin (2026) - APGI notation appendix (Version 1.0).pdf",
+      "pages": 42,
+      "sha256": "14394d5371776696bfa50acd89874f25d6cc3bf0aaf3b7b384e8272e4c8199d8"
+    },
+    {
+      "id": "SRC-MATHSPEC",
+      "title": "APGI Mathematical Specification",
+      "kind": "pdf",
+      "revision": "v1.1 (2026-10-22)",
+      "file": "APGI-Mathematical-Specifications.pdf",
+      "corpus_file": "Pesochin (2026) - APGI mathematical specification (Version 1.0).pdf",
+      "pages": 48,
+      "sha256": "619e602a8d465aae40d92c199db2402011d5a1577ae6d28e304c25fa00fdf8ab",
+      "note": "Byte-identical to 'APGI companion documents- Mathematical Specifications, Notation Appendix v1.0 and Protocols.pdf'."
+    },
+    {
+      "id": "SRC-DYN",
+      "title": "APGI Dynamical Formulation",
+      "kind": "pdf",
+      "revision": "v1.1 (2026-10-22)",
+      "file": "APGI-Dynamical-Formulation.pdf",
+      "corpus_file": "Pesochin (2026) - APGI dynamical formulation (Version 1.0).pdf",
+      "pages": 50,
+      "sha256": "10a964187ead4b440d4a14c2e7ae02cec7207e367ac9dfe63e38f75151e4dcbb"
+    },
+    {
+      "id": "SRC-OSF",
+      "title": "APGI OSF Pre-Registration",
+      "kind": "pdf",
+      "revision": "v1.1, Amendment 1 (2026-10-22)",
+      "file": "APGI-OSF-Preregistration.pdf",
+      "corpus_file": "Pesochin (2026) - APGI OSF preregistration (Version 1.1, Amendment 1).pdf",
+      "pages": 155,
+      "sha256": "52c5507c8e576b0aee86872cd695b80f819e6af70d9948b2681eb815b56d1769",
+      "note": "Earlier project notes called this 'OSF v2'; no such revision exists in the published record."
+    },
+    {
+      "id": "SRC-PRED-REG",
+      "title": "APGI Protocols and Prediction Registry",
+      "kind": "pdf",
+      "revision": "v1.1 (2026-10-22)",
+      "file": "APGI-Protocols.pdf",
+      "corpus_file": "Pesochin (2026) - APGI protocols and prediction registry (Version 1.0).pdf",
+      "pages": 93,
+      "sha256": "3a519edf419e477e414e55589ffb657e94554467028edcbf85ea6407ec0048cd"
+    },
+    {
+      "id": "SRC-ADVANCES",
+      "title": "APGI-Advances",
+      "kind": "pdf",
+      "revision": "v1.0",
+      "deposit": "Not the v1.1 deposit file: this pin is the 23-page v1.0 APGI-Advances; the v1.1 deposit holds a 46-page APGI-Advances.pdf, sha256 00f6509eeef25874ad73cdfc1673024f7dbd6fc8f8c1e07f77895f6057994293. No registry entry cites SRC-ADVANCES. The task-22 sentence (Biological overhead ≈ 1.7 × 10³, p. 13) is in this v1.0 file only; the v1.1 deposit file has no match for it (round 80, F31).",
+      "file": "Pesochin (2026) - APGI-Advances.pdf",
+      "pages": 23,
+      "sha256": "f27876a798cebbf4e0dcea8a305e277aeaaab502f6c0303233160abacc50725f"
+    },
+    {
+      "id": "SRC-PAPER1",
+      "title": "Thresholds make consciousness selective (Paper 1)",
+      "kind": "pdf",
+      "revision": "v1.1 (2026-10-22)",
+      "file": "APGI-Paper1-Thresholds.pdf",
+      "corpus_file": "Pesochin (2026) - Thresholds make consciousness selective- Allostatic precision-gated ignition via predictive processing.pdf",
+      "pages": 57,
+      "sha256": "3c38b1184aa3638e00f528d05a120678346b1fb78d26edd266255f11623a9d08"
+    },
+    {
+      "id": "SRC-MATHSPEC-V12D",
+      "title": "APGI Mathematical Specification, v1.2 working draft (unpublished)",
+      "kind": "md",
+      "revision": "v1.2 draft (2026-11-29, round 89): F53 (author decision: §8.3 Eq. 52 integrates a_ℓ = |Ψ(z_ℓ)|_ex when Ψ is active; §13 multi-scale mode resets G_1 and x only) and F54 (reservoir input z(t), Level-0 observations x_e, x_i; u(t) is urgency only); v1.2 draft (2026-11-26), §7.7 added; §2.6 τ_Π ≥ 1 s and α_Π ≥ 0; D9: no default sign for γ_NE (Table 1, §4.4); D5 (2026-11-27): §7.7 uses the rescaled threshold θ̃ = (θ_eff − S)/u₀ (Eq. 7.7a–c)",
+      "file": "APGI-Mathematical-Specifications.md",
+      "pages": 1,
+      "sha256": "302b91f9eaca23f6f37eff3df0a7c4b03d93e7f38a517e8252e58fb82e0115d2",
+      "note": "Unpublished working draft for Zenodo release v1.2, kept outside version control (git-ignored apgi-v-1-2/). It carries the cusp normal form (§7.7, EQ-CUSP-1), which the published v1.1 corpus does not contain. Any edit to the draft changes this pin; re-hash with extract_sources.py --hash. After the v1.2 release, re-source EQ-CUSP-1 to the published PDF and retire this entry (task 25)."
+    },
+    {
+      "id": "SRC-SSOT-V12D",
+      "title": "APGI Single Source of Truth, APGI v1.2 released author’s version",
+      "kind": "md",
+      "revision": "v1.2 released author’s version, 2026-12-09; supplied 2026-12-25",
+      "file": "APGI-Single-Source-of-Truth.md",
+      "pages": 1,
+      "sha256": "e6ba466abb8c281e801862d502a12ec81b066660f769b1cc5458bc7aa7e10c7b",
+      "note": "Author’s v1.2 version supplied for this update. The source states that independent review was not performed. The Explorer remains an exploratory questionnaire, not a validated implementation of the APGI dynamic model."
+    },
+    {
+      "id": "SRC-CODATA",
+      "title": "SI 2019 exact defining constants (BIPM)",
+      "kind": "external",
+      "revision": "SI-2019",
+      "sha256": null,
+      "file": null
+    }
+  ],
+  "retired_sources": [
+    {
+      "id": "SRC-INNOV-GDOC",
+      "reason": "The 'APGI Innovations' Google Doc could not be located (Drive search, 2026-11-24). Option B (task 7) chosen: the cusp potential moved into the v1.2 Mathematical Specification draft, §7.7 (SRC-MATHSPEC-V12D). Resolves KC-UNPINNED."
+    },
+    {
+      "id": "SRC-INNOV-DOCX",
+      "reason": "Superseded by the published v1.1 corpus; no registry entry cites it."
+    },
+    {
+      "id": "SRC-THERMO",
+      "reason": "'Thermodynamic Grounding' has no published counterpart; thermodynamic entries now cite Mathematical Specification §11 and Notation Appendix §11."
+    },
+    {
+      "id": "SRC-PSYCH-DX",
+      "reason": "No registry entry cites it."
+    }
+  ]
+}

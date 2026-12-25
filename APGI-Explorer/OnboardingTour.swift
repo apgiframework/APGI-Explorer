@@ -37,7 +37,7 @@ let tourSteps: [TourStep] = [
     target: .search,
     title: "Advanced Search",
     description: "Quickly find specific psychological states by name, description, "
-      + "or APGI parameters. Use filters to narrow down results based on your interests.",
+      + "or illustration fields. Use filters to narrow down results based on your interests.",
     position: .below,
     highlightColor: .purple
   ),
@@ -45,15 +45,15 @@ let tourSteps: [TourStep] = [
     target: .sidebar,
     title: "State Explorer",
     description: "Browse through our comprehensive library of psychological states. "
-      + "Each card shows key APGI parameters at a glance—tap for detailed analysis.",
+      + "Each card is an unreviewed illustration—open it to see the original coordinates and their limits.",
     position: .right,
     highlightColor: .teal
   ),
   TourStep(
     target: .glossary,
-    title: "APGI Parameters",
-    description: "Access detailed explanations of all APGI parameters, including "
-      + "how they interact and influence different psychological states.",
+    title: "Illustration coordinates",
+    description: "Explore the library’s illustrative coordinates and units, including "
+      + "their limitations. These do not measure APGI model parameters.",
     position: .above,
     highlightColor: .indigo
   ),
@@ -69,7 +69,7 @@ let tourSteps: [TourStep] = [
     target: .settings,
     title: "Comparison Tools",
     description:
-      "Compare multiple profiles side-by-side to track changes in your cognitive patterns over time or understand differences between states.",
+      "Compare multiple profiles side-by-side to compare your self-reported answers over time. No cognitive change is inferred.",
     position: .left,
     highlightColor: .orange
   )

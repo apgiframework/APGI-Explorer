@@ -1,0 +1,380 @@
+{
+  "schema": "apgi-blockers/1",
+  "note": "SSOT §30.1 release-blocker register and §32 gate records (D12). make_ssot_tables.py generates both SSOT tables from this file; test_blockers.py requires every closed blocker to name existing artifacts and a gate record (owner, date, commit, decision). An independent reviewer is recorded only once one has signed (B-17).",
+  "blockers": [
+    {
+      "id": "B-01",
+      "blocker": "θ scale, bounds, baseline, normalization",
+      "closure_evidence": "Band [0.25, 0.85] AU, default 0.35, floor 0 (KC-THETA-ROLE)",
+      "status": "Closed",
+      "artifacts": [
+        "specification/parameters.json#theta_baseline",
+        "specification/known-conflicts.json#KC-THETA-ROLE",
+        "test_production.py::test_default_theta0_is_canonical"
+      ],
+      "gate": {
+        "decision_owner": "Uxod",
+        "date": "2026-11-24",
+        "commit": "850c627",
+        "decision": "θ clip floor set to 0 (= θ_floor); band and default from the published corpus",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-02",
+      "blocker": "κ units and bridge definitions",
+      "closure_evidence": "units.json atp dimension; no canonical value",
+      "status": "Closed (calibration inert by design)",
+      "artifacts": [
+        "specification/units.json",
+        "test_bridges.py::test_kappa_has_no_value"
+      ],
+      "gate": {
+        "decision_owner": "Uxod",
+        "date": "2026-11-24",
+        "commit": "1c5e03d",
+        "decision": "κ in ATP/bit; no value until matched calibration (OSF H7)",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-03",
+      "blocker": "Equation definitions, excess operator, relative precision",
+      "closure_evidence": "forms restored; Appendix B",
+      "status": "Closed",
+      "artifacts": [
+        "specification/equations.json#EQ-EXCESS-1",
+        "specification/equations.json#EQ-PREC-REL-1",
+        "test_registry_files.py::test_every_ssot_equation_is_registered"
+      ],
+      "gate": {
+        "decision_owner": "Uxod",
+        "date": "2026-11-25",
+        "commit": "5fb2487",
+        "decision": "SSOT minimal-core forms registered",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-04",
+      "blocker": "Ignition semantics and timestep behavior",
+      "closure_evidence": "EQ-HAZARD-1; CL-10",
+      "status": "Closed",
+      "artifacts": [
+        "specification/equations.json#EQ-HAZARD-1",
+        "Lean: Apgi.hazard_n_steps"
+      ],
+      "gate": {
+        "decision_owner": "Uxod",
+        "date": "2026-11-24",
+        "commit": "c86d4b5",
+        "decision": "dt-invariant hazard sampling",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-05",
+      "blocker": "Configuration manifests with counted parameters",
+      "closure_evidence": "configurations.json",
+      "status": "Closed",
+      "artifacts": [
+        "specification/configurations.json",
+        "test_registry_files.py::test_configurations_counted_and_consistent"
+      ],
+      "gate": {
+        "decision_owner": "Uxod",
+        "date": "2026-11-26",
+        "commit": "bba9f0f",
+        "decision": "CFG-CORE, CFG-CORE-R, CFG-FULL counted",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-06",
+      "blocker": "L1 scale/range conflict",
+      "closure_evidence": "Continuous gradient (R9)",
+      "status": "Closed",
+      "artifacts": [
+        "specification/equations.json#EQ-GRAD-1"
+      ],
+      "gate": {
+        "decision_owner": "Uxod",
+        "date": "2026-11-26",
+        "commit": "bba9f0f",
+        "decision": "levels are sampling points on a continuous gradient",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-07",
+      "blocker": "Hypothesis register verified against locked OSF PDF",
+      "closure_evidence": "Second-reader sign-off",
+      "status": "Open (external: second reader)",
+      "artifacts": [
+        "specification/hypotheses.json",
+        "test_prediction_register.py",
+        "test_hypothesis_register.py",
+        "Independent review packet (author's private doc, https://claude.ai/artifact/PN6uVT6GuaejCnRHuYA8rP) (second-reader checklist)"
+      ],
+      "gate": {
+        "decision_owner": "Uxod",
+        "date": null,
+        "commit": null,
+        "decision": "Machine half done for OSF Tables 12, 13 and 15 (rounds 76-77); F24 tier conflicts decided 2026-11-27, erratum in Amendment 2; second-reader sign-off pending",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-08",
+      "blocker": "C1/C2 adjudication; F1/F2",
+      "closure_evidence": "Registered rules govern",
+      "status": "Closed",
+      "artifacts": [
+        "specification/revisions.json"
+      ],
+      "gate": {
+        "decision_owner": "Uxod",
+        "date": "2026-11-26",
+        "commit": "bba9f0f",
+        "decision": "the registered rules govern",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-09",
+      "blocker": "Registry completeness",
+      "closure_evidence": "Add “add to registry” parameters and new EQ IDs",
+      "status": "Closed",
+      "artifacts": [
+        "test_registry_files.py::test_every_ssot_equation_is_registered",
+        "test_registry_files.py::test_every_ssot_parameter_row_is_registered",
+        "test_registry_files.py::test_label_rows_state_a_value_rule"
+      ],
+      "gate": {
+        "decision_owner": "machine check",
+        "date": "2026-11-27",
+        "commit": "351cad2",
+        "decision": "53 of 53 SSOT equation IDs and every SSOT parameter row registered; no row flagged 'add to registry'",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-10",
+      "blocker": "Golden-vector coverage",
+      "closure_evidence": "New families",
+      "status": "Closed",
+      "artifacts": [
+        "verification/python/golden_vectors.json",
+        "test_golden_vectors.py"
+      ],
+      "gate": {
+        "decision_owner": "machine check",
+        "date": "2026-11-26",
+        "commit": "bba9f0f",
+        "decision": "57 vectors in 14 families, generated at 50-digit precision",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-11",
+      "blocker": "Administrative records",
+      "closure_evidence": "v1.2 DOI, release tag, software licenses, manifest",
+      "status": "Open (author: tag and Zenodo DOI)",
+      "artifacts": [
+        "LICENSE (MIT, all three repositories)",
+        "verification/reports/release-manifest.json"
+      ],
+      "gate": {
+        "decision_owner": "Uxod",
+        "date": null,
+        "commit": null,
+        "decision": "Licenses (MIT) and the release manifest done; SSOT prior-release DOIs corrected (D13: 23551315 is the v1.1 release, 21632263 the concept DOI); the v1.2 tag and DOI follow the release",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-12",
+      "blocker": "PD-LOOP-GAIN",
+      "closure_evidence": "Author choice of τ_Π or couplings (task 35)",
+      "status": "Closed",
+      "artifacts": [
+        "specification/known-conflicts.json#PD-LOOP-GAIN",
+        "Lean: Apgi.loopGain_scaled_couplings"
+      ],
+      "gate": {
+        "decision_owner": "Uxod",
+        "date": "2026-11-25",
+        "commit": "bba9f0f",
+        "decision": "couplings scaled to the Paper 3 gains (C_down = 0.1/τ_Π, C_up = 0.05/τ_Π); loop gain 0.02",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-13",
+      "blocker": "Operating point and r_max",
+      "closure_evidence": "Declared θ₀, γ_sig and r_max design value with reported floor and baseline rate (single-level and multi-scale); the r_max fit is an estimation task for the first data that identify the stimulus-free event rate, not a release condition (round 92)",
+      "status": "Closed (declared operating point; r_max stays a design value until fitted to data)",
+      "artifacts": [
+        "specification/configurations.json#OP-V12",
+        "Lean: Apgi.opV12_floor_le_one_percent",
+        "Lean: Apgi.opV12_baseline_hazard_le",
+        "verification/reports/ms-event-rate.json",
+        "test_ms_event_rate.py"
+      ],
+      "gate": {
+        "decision_owner": "Uxod",
+        "date": "2026-11-30",
+        "commit": "dde6cf3",
+        "decision": "Declared design operating point OP-V12: γ_sig = 7.5, θ₀ = 0.62 AU, r_max = 10 s⁻¹ (floor 0.0095, stimulus-free hazard 0.095 s⁻¹ before noise); canonical default θ₀ = 0.35 unchanged; r_max to be fitted when data exist. Closed 2026-11-30 (round 92) at the author's instruction to decide B-13 to fit the series: the v1.2 release is a specification released before any protocol collects data (OSF, Amendment 2 filing), so a fitted r_max cannot be a release condition; the release states OP-V12 with its floor (0.0095) and stimulus-free rates (single level 0.130 s⁻¹, multi-scale 0.092 s⁻¹, ms-event-rate.json, commit dde6cf3), and every prediction reported at OP-V12 names r_max = 10 s⁻¹ as a design value (configurations.json fit_status). The fit remains an open estimation task, recorded in docs/REMAINING-TASKS.md",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-14",
+      "blocker": "OSF Amendment 2",
+      "closure_evidence": "R4 (before P0), R10 (before P1 steepness), R8 (before P4), the A2.6 data-admissibility errata (before P4 and P6), recovery readings",
+      "status": "Open (author: file on OSF, osf.io/yk29g, planned 2026-12-01)",
+      "artifacts": [
+        "Amendment 2 working draft (author's private doc, https://claude.ai/artifact/KoqCqBjwHTPNSG5Swghgqn)",
+        "specification/revisions.json#R4",
+        "specification/revisions.json#R8",
+        "specification/revisions.json#R10",
+        "specification/hypotheses.json#errata (A2-E1 to A2-E41, F37-F52)"
+      ],
+      "gate": {
+        "decision_owner": "Uxod",
+        "date": "2026-11-27",
+        "commit": null,
+        "decision": "R4, R8, R10, the F24 errata and the §17 gate and dispositions decided 2026-11-27 and drafted; A2.6 errata for F40-F52 (A2-E1 to A2-E35) and for F37, F38, F39 and the F50 direction cell (A2-E36 to A2-E41, round 88) proposed by Claude and adopted at the author's instruction 2026-11-29 (A2-E3, the Protocol 4 rule, confirmed by the author 2026-11-29, round 90); the four A2.1-A2.4 values proposed by Claude in round 89 and accepted by the author 2026-11-29 (round 90; the A2.2 atomoxetine values stay subject to the study physician and the IND/CTA). Author, 2026-11-29: filing planned for 2026-12-01 at osf.io/yk29g; no Protocol 0, 1 or 4 data have been collected before filing. B-14 closes when the author confirms the filing and gives the amendment DOI",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-15",
+      "blocker": "Reproducible CI report",
+      "closure_evidence": "apgi-lean main shows 4 jobs green and 7 of 7 criteria (task 43)",
+      "status": "Closed",
+      "artifacts": [
+        ".github/workflows/lean_action_ci.yml",
+        "CI run 45931170311 (7 of 7 criteria)",
+        "CI run 46088485414 (all jobs green)"
+      ],
+      "gate": {
+        "decision_owner": "machine check",
+        "date": "2026-11-26",
+        "commit": "fb0ad00",
+        "decision": "the CI report job reproduces the verification report",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-16",
+      "blocker": "Corpus hygiene for publication",
+      "closure_evidence": "Tasks 22 (κ overhead), 23 (file names), 44 (θ̃ wording), 25 (re-hash and re-source)",
+      "status": "Open (author: task 25 at the v1.2 release, by release_repin.py; tasks 22, 23 and 44 done)",
+      "artifacts": [
+        "specification/source-manifest.json (task 23: every deposit-identical pin names its deposit file; round 92)",
+        "verification/python/release_repin.py",
+        "test_release_repin.py",
+        "docs/release-repin-plan.md",
+        "docs/apgi-v-1-2/APGI-Mathematical-Specifications.md §7.7 (task 44)",
+        "docs/v1.2-release-corpus.md (round 80, F31: the task-22 sentence, 'Biological overhead ≈ 1.7 × 10³', is in the 23-page v1.0 APGI-Advances that SRC-ADVANCES pins and absent from the v1.1 deposit's APGI-Advances.pdf, sha256 00f6509e…)"
+      ],
+      "gate": {
+        "decision_owner": "Uxod",
+        "date": "2026-11-30",
+        "commit": null,
+        "decision": "Task 44 applied; task 22 decided (remove the κ overhead sentence in the next APGI-Advances release) and satisfied: author confirmation 2026-11-29 (round 90, F31) that the v1.1 deposit APGI-Advances.pdf, which lacks the sentence, meets it; task 23 decided and done 2026-11-30 (round 92): the v1.2 deposit keeps the v1.1 deposit names (APGI-<Document>.pdf, no version in the name; the version is in each file's version line and the Zenodo record), and every source pin that is byte-identical to a deposit file now names it (older corpus names kept as corpus_file); task 25 decided 2026-11-30 (round 92) and planned by release_repin.py: at the release every pin is re-hashed to the v1.2 file of the same name, the 34 SSOT-only parameter rows whose symbol the v1.2 Notation Appendix or Mathematical Specification writes are re-sourced after their value and range are read in the published file, and the 10 rows neither document states keep the SSOT, published at v1.2 (B-11)",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-17",
+      "blocker": "Independent review",
+      "closure_evidence": "Scientific, mathematical, implementation, statistical reviewers",
+      "status": "Open (external: reviewers)",
+      "artifacts": [
+        "Independent review packet (author's private doc, https://claude.ai/artifact/PN6uVT6GuaejCnRHuYA8rP)"
+      ],
+      "gate": {
+        "decision_owner": "Uxod",
+        "date": null,
+        "commit": null,
+        "decision": "Review packet prepared 2026-11-27; reviewers to be recruited",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    },
+    {
+      "id": "B-18",
+      "blocker": "Bibliography",
+      "closure_evidence": "Add Naccache et al. (2025); Crossref-verify all DOIs",
+      "status": "Closed",
+      "artifacts": [
+        "verification/reports/doi-check.json",
+        "verification/python/check_dois.py",
+        "test_dois.py"
+      ],
+      "gate": {
+        "decision_owner": "machine check",
+        "date": "2026-11-27",
+        "commit": "351cad2",
+        "decision": "Naccache et al. (2025) added to APGI-References.bib (with four other works the v1.2 drafts cite); every DOI of the bibliography (504) and of the v1.2 drafts resolves at Crossref or DataCite: 490 verified, 6 accepted with stated reasons, 3 draft-only archive or work-level DOIs",
+        "independent_reviewer": null
+      },
+      "record_status": "Proposed",
+      "owner": "Uxod",
+      "approval_date": "2026-11-29", "approved_by": "Uxod"
+    }
+  ]
+}

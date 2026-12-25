@@ -31,7 +31,7 @@ private struct PersonalResultsView: View {
   @State private var savedProfileName = ""
   @State private var toast: ToastMessage?
   @State private var selectedTab = 0
-  @StateObject private var stateModel = StateModel()
+  @State private var isSaving = false
   @Environment(\.appDependencies) private var dependencies
 
   private var analytics: AnalyticsService {
@@ -41,7 +41,7 @@ private struct PersonalResultsView: View {
   let apgiProfile: APGIProfile
 
   private var profileType: APGIProfileType {
-    self.profileManager.determineProfileType(for: self.apgiProfile)
+    ProfileManager.determineProfileType(for: self.apgiProfile)
   }
 
   private var profileColor: Color {
@@ -71,7 +71,7 @@ private struct PersonalResultsView: View {
         Picker("View", selection: self.$selectedTab) {
           Text("Overview").tag(0)
           Text("Details").tag(1)
-          Text("Reflection").tag(3)
+          Text("Reflection").tag(2)
         }
         .pickerStyle(.segmented)
         .padding(.horizontal, APGISpacing.md)
@@ -80,8 +80,7 @@ private struct PersonalResultsView: View {
           switch self.selectedTab {
           case 0: self.overviewTab
           case 1: self.detailsTab
-          case 2: self.statesTab
-          case 3: self.strategiesTab
+          case 2: InsightSection(title: "Reflection", items: profileType.strategies, accentColor: .blue)
           default: self.overviewTab
           }
         }
@@ -105,15 +104,7 @@ private struct PersonalResultsView: View {
       #endif
     }
     .sheet(isPresented: self.$showingExportSheet) {
-      if #available(iOS 16.0, macOS 13.0, *) {
-        NavigationStack {
-          ExportView(profileManager: self.profileManager, profile: self.createTemporaryProfile())
-        }
-      } else {
-        NavigationView {
-          ExportView(profileManager: self.profileManager, profile: self.createTemporaryProfile())
-        }
-      }
+      ExportView(profileManager: self.profileManager, profile: self.createTemporaryProfile())
     }
     .alert("Profile Saved!", isPresented: self.$showSavedAlert) {
       Button("OK", role: .cancel) {
@@ -123,11 +114,7 @@ private struct PersonalResultsView: View {
     }
     .toast(self.$toast)
     .onAppear {
-      self.analytics.track(
-        event: .quizCompleted(
-          profileType: self.profileType, score: self.quizModel.calculatePartialScore().epsilon,
-          duration: self.quizModel.duration))
-      self.analytics.setUserProperty(self.profileType.rawValue, forKey: "recentProfileType")
+      self.analytics.track(event: .quizCompleted)
     }
   }
 
@@ -150,6 +137,12 @@ private struct PersonalResultsView: View {
 
         APGIRadarChart(profile: self.apgiProfile)
           .frame(height: 250)
+        VStack(alignment: .leading, spacing: 4) {
+          ForEach(Array(ScoreLabels.approved.enumerated()), id: \.offset) { index, label in
+            Text("\(index + 1). \(label)")
+          }
+        }
+        .font(.caption)
       }
     }
   }
@@ -159,28 +152,28 @@ private struct PersonalResultsView: View {
       ParameterCardView(
         name: ScoreLabels.reactivity,
         value: self.apgiProfile.epsilon,
-        interpretation: self.interpretEpsilon(self.apgiProfile.epsilon),
+        interpretation: "This average describes your answers without comparing them to other people.",
         color: .precisionRed
       )
 
       ParameterCardView(
         name: ScoreLabels.prioritisation,
         value: self.apgiProfile.precision,
-        interpretation: self.interpretPrecision(self.apgiProfile.precision),
+        interpretation: "Items 7 and 9 are categorical and excluded from this average.",
         color: .neuromodGreen
       )
 
       ParameterCardView(
         name: ScoreLabels.threshold,
         value: self.apgiProfile.threshold,
-        interpretation: self.interpretThreshold(self.apgiProfile.threshold),
+        interpretation: "This average describes your answers without comparing them to other people.",
         color: .thresholdBlue
       )
 
       ParameterCardView(
         name: ScoreLabels.bodySignal,
         value: self.apgiProfile.somaticBias,
-        interpretation: self.interpretSomaticBias(self.apgiProfile.somaticBias),
+        interpretation: "This average describes your answers without comparing them to other people.",
         color: .workspacePurple
       )
     }
@@ -189,27 +182,16 @@ private struct PersonalResultsView: View {
   private var detailsTab: some View {
     StandardCard {
       VStack(alignment: .leading, spacing: APGISpacing.md) {
-        Text("Derived Metrics")
+        Text("Additional answer groups")
           .font(APGITypography.h3)
 
-        InfoRow(title: "Interaction Score", value: "\(Int(self.apgiProfile.interactionScore)) / 100")
+        InfoRow(title: "Interaction responses", value: "\(Int(self.apgiProfile.interactionScore.rounded())) / 100")
         InfoRow(
-          title: "Temporal Stability", value: "\(Int(self.apgiProfile.temporalStability)) / 100")
-        InfoRow(title: "Environmental Fit", value: "\(Int(self.apgiProfile.environmentalFit)) / 100")
+          title: "Change and recovery responses", value: "\(Int(self.apgiProfile.temporalStability.rounded())) / 100")
+        InfoRow(title: "Context sensitivity responses", value: "\(Int(self.apgiProfile.environmentalFit.rounded())) / 100")
+        Text(ScientificProvenance.additionalGroupsNotice)
+          .font(.caption).foregroundStyle(.secondary)
       }
-    }
-  }
-
-  private var statesTab: some View {
-    Text("State predictions are unavailable for exploratory self-report results.")
-      .foregroundStyle(.secondary)
-  }
-
-  private var strategiesTab: some View {
-    VStack(alignment: .leading, spacing: APGISpacing.lg) {
-      StrengthsSection(strengths: self.profileType.strengths)
-      ChallengesSection(challenges: self.profileType.challenges)
-      StrategiesSection(strategies: self.profileType.strategies)
     }
   }
 
@@ -220,45 +202,25 @@ private struct PersonalResultsView: View {
           .font(APGITypography.h3)
 
         TextField("Profile Name", text: self.$profileName)
+          .disabled(isSaving)
           .textFieldStyle(.roundedBorder)
 
         LoadingButton(
           title: "Save to Profile",
-          isLoading: false,
+          isLoading: self.isSaving,
           style: self.profileName.isEmpty ? SecondaryButtonStyle() : PrimaryButtonStyle(),
           action: self.saveProfile
         )
-        .disabled(self.profileName.isEmpty)
+        .disabled(self.profileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
       }
     }
   }
 
-  private var cardBackground: Color {
-    AppColors.secondaryBackground
-  }
-
-  private func interpretEpsilon(_: Double) -> String {
-    "Descriptive item average; no population comparison."
-  }
-
-  private func interpretPrecision(_: Double) -> String {
-    "Items 7 and 9 are categorical and excluded from this average."
-  }
-
-  private func interpretThreshold(_: Double) -> String {
-    "Descriptive item average; no population comparison."
-  }
-
-  private func interpretSomaticBias(_: Double) -> String {
-    "Descriptive item average; no population comparison."
-  }
-
-  private func findState(id: Int) -> PsychologicalState? {
-    self.stateModel.states.first { $0.id == id }
-  }
-
   private func saveProfile() {
+    guard !isSaving else { return }
+    isSaving = true
     Task {
+      defer { isSaving = false }
       do {
         // MED-003 Fix: Check for duplicate profile names
         let trimmedProfileName = self.profileName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -278,9 +240,10 @@ private struct PersonalResultsView: View {
 
         _ = try await self.profileManager.createProfile(
           name: trimmedProfileName,
-          results: self.quizModel.calculateRawScore()
+          results: self.quizModel.calculateRawScore(),
+          provenance: .current
         )
-        self.analytics.track(event: .profileCreated(profileType: self.profileType))
+        self.analytics.track(event: .profileCreated)
         #if os(iOS)
           if let windowScene = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
@@ -307,13 +270,11 @@ private struct PersonalResultsView: View {
       name: self.profileName.isEmpty ? "My Profile" : self.profileName,
       dateCreated: Date(),
       dateModified: Date(),
-      results: self.quizModel.calculateRawScore()
+      results: self.quizModel.calculateRawScore(),
+      provenance: .current
     )
   }
 
-  private var resultStateId: Int {
-    self.profileType.likelyStates.first?.stateId ?? self.stateModel.states.first?.id ?? 0
-  }
 }
 
 private struct ParameterCardView: View {
@@ -332,7 +293,7 @@ private struct ParameterCardView: View {
         Text(self.name)
           .font(.headline)
         Spacer()
-        Text("\(Int(self.value))")
+        Text("\(Int(self.value.rounded()))")
           .font(.title)
           .fontWeight(.bold)
           .foregroundColor(self.color)
@@ -369,30 +330,6 @@ private struct InfoRow: View {
   }
 }
 
-private struct StrengthsSection: View {
-  let strengths: [String]
-
-  var body: some View {
-    InsightSection(title: "Strengths", items: self.strengths, accentColor: .green)
-  }
-}
-
-private struct ChallengesSection: View {
-  let challenges: [String]
-
-  var body: some View {
-    InsightSection(title: "Challenges", items: self.challenges, accentColor: .orange)
-  }
-}
-
-private struct StrategiesSection: View {
-  let strategies: [String]
-
-  var body: some View {
-    InsightSection(title: "Strategies", items: self.strategies, accentColor: .blue)
-  }
-}
-
 private struct InsightSection: View {
   let title: String
   let items: [String]
@@ -424,58 +361,8 @@ private struct InsightSection: View {
   }
 }
 
-private struct StateLikelihoodCard: View {
-  let state: PsychologicalState
-  let likelihood: PsychologicalStateMatch.Likelihood
-  let reason: String
-
-  private var badgeColor: Color {
-    switch self.likelihood {
-    case .veryHigh: .red
-    case .high: .orange
-    case .moderate: .yellow
-    case .low: .gray
-    }
-  }
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      HStack {
-        Text(self.state.name)
-          .font(.headline)
-        Spacer()
-        Text(self.likelihood.rawValue)
-          .font(.caption)
-          .fontWeight(.bold)
-          .padding(6)
-          .background(
-            Capsule()
-              .fill(self.badgeColor.opacity(0.2))
-          )
-          .foregroundColor(self.badgeColor)
-      }
-
-      Text(self.reason)
-        .font(.subheadline)
-        .foregroundColor(.secondary)
-
-      Text(self.state.description)
-        .font(.caption)
-        .foregroundColor(.secondary)
-    }
-    .padding()
-    .background(
-      RoundedRectangle(cornerRadius: 16)
-        .fill(Color.adaptiveBackground)
-    )
-    .overlay(
-      RoundedRectangle(cornerRadius: 16)
-        .stroke(Color.gray.opacity(0.2), lineWidth: 1)
-    )
-  }
-}
-
 struct APGIRadarChart: View {
+  @AppStorage("showChartGrid") private var showChartGrid = true
   let profile: APGIProfile
 
   static func safeChartSize(_ size: CGSize) -> CGSize {
@@ -528,13 +415,15 @@ struct APGIRadarChart: View {
       let radarShape = self.makeRadarPath(from: radarPoints)
 
       ZStack {
-        ForEach([0.25, 0.5, 0.75, 1.0], id: \.self) { scale in
-          Circle()
-            .stroke(Color.gray.opacity(0.2), lineWidth: 1)
-            .frame(width: radius * 2 * scale, height: radius * 2 * scale)
-            .position(center)
-        }
+        if showChartGrid {
+          ForEach([0.25, 0.5, 0.75, 1.0], id: \.self) { scale in
+            Circle()
+              .stroke(Color.gray.opacity(0.2), lineWidth: 1)
+              .frame(width: radius * 2 * scale, height: radius * 2 * scale)
+              .position(center)
+          }
 
+        }
         ForEach(axisAngles.indices, id: \.self) { index in
           let angle = axisAngles[index]
           Path { path in
@@ -553,13 +442,14 @@ struct APGIRadarChart: View {
         radarShape
           .stroke(Color.blue, lineWidth: 2)
 
-        Text(ScoreLabels.reactivity).position(x: center.x, y: 15)
-        Text(ScoreLabels.prioritisation).position(x: size.width - 15, y: center.y)
-        Text(ScoreLabels.threshold).position(x: center.x, y: size.height - 15)
-        Text(ScoreLabels.bodySignal).position(x: 15, y: center.y)
+        Text("1").position(x: center.x, y: 15)
+        Text("2").position(x: size.width - 15, y: center.y)
+        Text("3").position(x: center.x, y: size.height - 15)
+        Text("4").position(x: 15, y: center.y)
       }
     }
     .aspectRatio(1, contentMode: .fit)
+    .accessibilityHidden(true)
   }
 
   private func makeRadarPath(from points: [CGPoint]) -> Path {

@@ -4,6 +4,9 @@ public struct PsychologicalState: Identifiable, Codable {
   let description: String
   let parameters: APGIParameters
   let metadata: StateMetadata
+  /// Legacy educational hypotheses are never displayed as established mechanisms.
+  var displayDescription: String { "Unreviewed illustration: \(description)" }
+  var claimID: String { "ILLUSTRATION-\(id)" }
 }
 
 public struct APGIParameters: Codable {

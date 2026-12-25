@@ -5,6 +5,9 @@ import plistlib
 import re
 from pathlib import Path
 
+if not __debug__:
+    raise SystemExit('Verification requires Python assertions. Run without -O or PYTHONOPTIMIZE.')
+
 root = Path(__file__).resolve().parents[1]
 app = root / 'APGI-Explorer'
 ids = json.loads((root / 'contracts/identifiers.json').read_text())

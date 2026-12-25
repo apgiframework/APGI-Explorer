@@ -1,3 +1,4 @@
+#if os(macOS) && DEBUG
 import Foundation
 import os.log
 
@@ -122,3 +123,4 @@ extension DateFormatter {
         return formatter
     }()
 }
+#endif

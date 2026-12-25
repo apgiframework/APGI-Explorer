@@ -7,7 +7,7 @@ final class KeychainTests: XCTestCase {
   private let testKey = "com.test.keychain.test"
 
   override func setUpWithError() throws {
-    self.keychain = KeychainManager.shared
+    self.keychain = KeychainManager(service: "ExplorerTests.\(UUID().uuidString)")
     try? self.keychain?.delete(forKey: self.testKey)
   }
 

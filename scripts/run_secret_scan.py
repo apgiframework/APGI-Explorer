@@ -30,8 +30,8 @@ if __name__ == '__main__':
     parser.add_argument('--gitleaks', default='gitleaks')
     args = parser.parse_args()
     code, findings, err = scan(args.gitleaks)
-    if code not in (0, 1):
-        print('gitleaks failed to run:', err.strip()[:500])
+    if code not in (0, 1) or (code == 1 and not findings):
+        print('Gitleaks did not return a usable result. Check the scanner and configuration.')
         sys.exit(2)
     for f in findings:
         print(f"{f['RuleID']}: {f['File']}:{f['StartLine']}")

@@ -14,25 +14,23 @@ struct ParameterSliderView: View {
     self.onParameterChange = onParameterChange
 
     // Initialize with current state values
-    _predictionError = State(initialValue: Double(state.parameters.predictionError.accuracy.min))
-    if case .veryHigh(let value) = state.parameters.precision.task {
-      _precision = State(initialValue: value)
-    } else {
-      _precision = State(initialValue: 2.0)
-    }
-    _threshold = State(initialValue: abs(Double(state.parameters.threshold.adjustment)))
-    _somaticBias = State(initialValue: state.parameters.somaticBias.max)
+    _predictionError = State(initialValue: state.parameters.predictionError.accuracy.average)
+    _precision = State(initialValue: state.parameters.precision.task.value)
+    _threshold = State(initialValue: state.parameters.threshold.adjustment)
+    _somaticBias = State(initialValue: state.parameters.somaticBias.average)
   }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
-      Text("Adjust Parameters")
+      Text("Explore illustration coordinates")
         .font(.headline)
+      Text("Matches use the same input unit and context. Distances are illustration choices, not measured psychological similarity.")
+        .font(.caption).foregroundStyle(.secondary)
 
       ParameterSlider(
-        name: "Illustrative reactivity",
+        name: "Input (\(state.parameters.predictionError.accuracy.unit.symbol))",
         value: self.$predictionError,
-        range: 0...100,
+        range: -100...100,
         step: 1
       ) { value in
         self.onParameterChange("predictionError", value)
@@ -41,7 +39,7 @@ struct ParameterSliderView: View {
       ParameterSlider(
         name: "Illustrative information prioritisation",
         value: self.$precision,
-        range: 0...5,
+        range: -10...10,
         step: 0.1
       ) { value in
         self.onParameterChange("precision", value)
@@ -50,7 +48,7 @@ struct ParameterSliderView: View {
       ParameterSlider(
         name: "Illustrative attention",
         value: self.$threshold,
-        range: 0...100,
+        range: -100...100,
         step: 1
       ) { value in
         self.onParameterChange("threshold", value)
@@ -59,7 +57,7 @@ struct ParameterSliderView: View {
       ParameterSlider(
         name: "Illustrative body-signal attention",
         value: self.$somaticBias,
-        range: 0...3,
+        range: 0...4,
         step: 0.1
       ) { value in
         self.onParameterChange("somaticBias", value)

@@ -17,16 +17,9 @@ class ProfileManager: ObservableObject {
     @Published var sortOption: ProfileSortOption = .dateModified
     @Published var sortAscending = false
 
-    // Settings integration
-    @AppStorage("lazyLoading") private var lazyLoading: Bool = true
-    @AppStorage("showAverageProfile") private var showAverageProfile: Bool = false
-    @AppStorage("showDifferencesOnly") private var showDifferencesOnly: Bool = false
-    @AppStorage("normalizeValues") private var normalizeValues: Bool = true
-
     let persistence = PersistenceController.shared
     private let userDefaults = UserDefaultsManager.shared
     private let fileStorage = FileStorageManager.shared
-    private let scorer = APGIScorer()
     private let log = OSLog(subsystem: "com.lesoto.APGI-Explorer", category: "ProfileManager")
 
     private var cancellables = Set<AnyCancellable>()
@@ -78,7 +71,7 @@ class ProfileManager: ObservableObject {
             if generation == dataGeneration { self.currentProfile = profile }
         } catch {
             os_log(
-                "Failed to restore last profile: %{public}@", log: self.log, type: .error,
+                "Failed to restore last profile: %{private}@", log: self.log, type: .error,
                 error.localizedDescription
             )
         }
@@ -86,7 +79,7 @@ class ProfileManager: ObservableObject {
 
     // MARK: - CRUD Operations
 
-    func createProfile(name: String, results: [String: Int]) async throws -> QuizProfile {
+    func createProfile(name: String, results: [String: Int], provenance: ResultProvenance? = nil) async throws -> QuizProfile {
         let generation = dataGeneration
         // CRIT-001 Fix: Validate input parameters
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -98,14 +91,8 @@ class ProfileManager: ObservableObject {
         }
 
         // Validate results values are within expected range
-        for (key, value) in results {
-            guard value >= 0, value <= 100 else {
-                os_log(
-                    "Invalid parameter value for %{public}@: %{public}@. Expected 0-100 range.",
-                    log: self.log, type: .error, key, String(value)
-                )
-                throw AppError.invalidParameters
-            }
+        guard results.values.allSatisfy({ (0...100).contains($0) }) else {
+            throw AppError.invalidParameters
         }
 
         let profile = QuizProfile(
@@ -113,7 +100,8 @@ class ProfileManager: ObservableObject {
             name: name.trimmingCharacters(in: .whitespacesAndNewlines),
             dateCreated: Date(),
             dateModified: Date(),
-            results: results
+            results: results,
+            provenance: provenance
         )
 
         do {
@@ -134,7 +122,7 @@ class ProfileManager: ObservableObject {
 
             Task {
                 let apgiProfile = await self.enhancedProfile(from: profile.results)
-                let profileType = self.determineProfileType(for: apgiProfile)
+                let profileType = Self.determineProfileType(for: apgiProfile)
                 await SpotlightManager.shared.indexProfile(
                     profile, apgiProfile: apgiProfile, profileType: profileType
                 )
@@ -152,6 +140,9 @@ class ProfileManager: ObservableObject {
     func updateProfile(_ profile: QuizProfile) async throws {
         var updatedProfile = profile
         updatedProfile.dateModified = Date()
+        if let previous = profiles.first(where: { $0.id == profile.id }), previous.results != profile.results {
+            updatedProfile.provenance = nil
+        }
 
         try await self.persistence.saveProfile(updatedProfile)
         await self.loadProfiles()
@@ -162,7 +153,7 @@ class ProfileManager: ObservableObject {
 
         // Send profile update notification if enabled
         NotificationManager.shared.sendProfileUpdateNotification(
-            message: "Profile '\(profile.name)' has been updated."
+            message: "A saved profile has been updated."
         )
     }
 
@@ -182,7 +173,8 @@ class ProfileManager: ObservableObject {
             name: "\(profile.name) (Copy)",
             dateCreated: Date(),
             dateModified: Date(),
-            results: profile.results
+            results: profile.results,
+            provenance: profile.provenance
         )
 
         try await self.persistence.saveProfile(newProfile)
@@ -234,11 +226,13 @@ class ProfileManager: ObservableObject {
 
         let data = try encoder.encode(userData)
 
-        let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let documentsPath = try FileManager.default.url(
+            for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+        )
         let fileName = "APGI_UserData_\(Date().timeIntervalSince1970).json"
         let fileURL = documentsPath.appendingPathComponent(fileName)
 
-        try data.write(to: fileURL)
+        try data.write(to: fileURL, options: .withoutOverwriting)
         return fileURL
     }
 
@@ -271,6 +265,7 @@ class ProfileManager: ObservableObject {
     func enableAutoSave(for profile: QuizProfile, results: [String: Int]) {
         Task {
             var updatedProfile = profile
+            if profile.results != results { updatedProfile.provenance = nil }
             updatedProfile.results = results
             updatedProfile.dateModified = Date()
 
@@ -297,11 +292,11 @@ class ProfileManager: ObservableObject {
     /// Determines the APGI profile type based on the stored integer results.
     func determineProfileType(for results: [String: Int]) async -> APGIProfileType {
         let normalizedProfile = await self.enhancedProfile(from: results)
-        return self.determineProfileType(for: normalizedProfile)
+        return Self.determineProfileType(for: normalizedProfile)
     }
 
     /// Calculates how close a value is to an ideal value within a tolerance range
-    private func closeness(value: Double, ideal: Double, tolerance: Double) -> Double {
+    private static func closeness(value: Double, ideal: Double, tolerance: Double) -> Double {
         let difference = abs(value - ideal)
         if difference <= tolerance {
             return 1.0 - (difference / tolerance)
@@ -311,15 +306,15 @@ class ProfileManager: ObservableObject {
     }
 
     /// Determines the APGI profile type based on the derived APGIProfile.
-    func determineProfileType(for profile: APGIProfile) -> APGIProfileType {
+    static func determineProfileType(for profile: APGIProfile) -> APGIProfileType {
         let patterns: [(APGIProfileType, (APGIProfile) -> Double)] = [
             (
                 .sensitiveIntegrator,
                 { profile in
-                    let epsilonMatch = self.closeness(value: profile.epsilon, ideal: 80, tolerance: 25)
-                    let somaticMatch = self.closeness(value: profile.somaticBias, ideal: 80, tolerance: 25)
-                    let thresholdMatch = self.closeness(value: profile.threshold, ideal: 20, tolerance: 20)
-                    let precisionMatch = self.closeness(value: profile.precision, ideal: 55, tolerance: 30)
+                    let epsilonMatch = Self.closeness(value: profile.epsilon, ideal: 80, tolerance: 25)
+                    let somaticMatch = Self.closeness(value: profile.somaticBias, ideal: 80, tolerance: 25)
+                    let thresholdMatch = Self.closeness(value: profile.threshold, ideal: 20, tolerance: 20)
+                    let precisionMatch = Self.closeness(value: profile.precision, ideal: 55, tolerance: 30)
                     return (epsilonMatch + somaticMatch + thresholdMatch + precisionMatch) / 4
                 }
             ),
@@ -327,9 +322,9 @@ class ProfileManager: ObservableObject {
             (
                 .analyticalGuard,
                 { profile in
-                    let epsilonMatch = self.closeness(value: profile.epsilon, ideal: 20, tolerance: 20)
-                    let precisionMatch = self.closeness(value: profile.precision, ideal: 85, tolerance: 20)
-                    let thresholdMatch = self.closeness(value: profile.threshold, ideal: 80, tolerance: 20)
+                    let epsilonMatch = Self.closeness(value: profile.epsilon, ideal: 20, tolerance: 20)
+                    let precisionMatch = Self.closeness(value: profile.precision, ideal: 85, tolerance: 20)
+                    let thresholdMatch = Self.closeness(value: profile.threshold, ideal: 80, tolerance: 20)
                     return (epsilonMatch + precisionMatch + thresholdMatch) / 3
                 }
             ),
@@ -337,10 +332,10 @@ class ProfileManager: ObservableObject {
             (
                 .adaptiveBalancer,
                 { profile in
-                    let epsilonMatch = self.closeness(value: profile.epsilon, ideal: 50, tolerance: 25)
-                    let precisionMatch = self.closeness(value: profile.precision, ideal: 50, tolerance: 25)
-                    let thresholdMatch = self.closeness(value: profile.threshold, ideal: 50, tolerance: 25)
-                    let somaticMatch = self.closeness(value: profile.somaticBias, ideal: 50, tolerance: 25)
+                    let epsilonMatch = Self.closeness(value: profile.epsilon, ideal: 50, tolerance: 25)
+                    let precisionMatch = Self.closeness(value: profile.precision, ideal: 50, tolerance: 25)
+                    let thresholdMatch = Self.closeness(value: profile.threshold, ideal: 50, tolerance: 25)
+                    let somaticMatch = Self.closeness(value: profile.somaticBias, ideal: 50, tolerance: 25)
                     return (epsilonMatch + precisionMatch + thresholdMatch + somaticMatch) / 4
                 }
             ),
@@ -348,9 +343,9 @@ class ProfileManager: ObservableObject {
             (
                 .openExplorer,
                 { profile in
-                    let epsilonMatch = self.closeness(value: profile.epsilon, ideal: 85, tolerance: 20)
-                    let precisionMatch = self.closeness(value: profile.precision, ideal: 30, tolerance: 20)
-                    let thresholdMatch = self.closeness(value: profile.threshold, ideal: 30, tolerance: 20)
+                    let epsilonMatch = Self.closeness(value: profile.epsilon, ideal: 85, tolerance: 20)
+                    let precisionMatch = Self.closeness(value: profile.precision, ideal: 30, tolerance: 20)
+                    let thresholdMatch = Self.closeness(value: profile.threshold, ideal: 30, tolerance: 20)
                     return (epsilonMatch + precisionMatch + thresholdMatch) / 3
                 }
             ),
@@ -358,10 +353,10 @@ class ProfileManager: ObservableObject {
             (
                 .contemplativeAnchor,
                 { profile in
-                    let epsilonMatch = self.closeness(value: profile.epsilon, ideal: 25, tolerance: 25)
-                    let precisionMatch = self.closeness(value: profile.precision, ideal: 70, tolerance: 25)
-                    let thresholdMatch = self.closeness(value: profile.threshold, ideal: 80, tolerance: 20)
-                    let somaticMatch = self.closeness(value: profile.somaticBias, ideal: 55, tolerance: 30)
+                    let epsilonMatch = Self.closeness(value: profile.epsilon, ideal: 25, tolerance: 25)
+                    let precisionMatch = Self.closeness(value: profile.precision, ideal: 70, tolerance: 25)
+                    let thresholdMatch = Self.closeness(value: profile.threshold, ideal: 80, tolerance: 20)
+                    let somaticMatch = Self.closeness(value: profile.somaticBias, ideal: 55, tolerance: 30)
                     return (epsilonMatch + precisionMatch + thresholdMatch + somaticMatch) / 4
                 }
             ),
@@ -369,10 +364,10 @@ class ProfileManager: ObservableObject {
             (
                 .somaticNavigator,
                 { profile in
-                    let epsilonMatch = self.closeness(value: profile.epsilon, ideal: 45, tolerance: 25)
-                    let somaticMatch = self.closeness(value: profile.somaticBias, ideal: 85, tolerance: 20)
-                    let thresholdMatch = self.closeness(value: profile.threshold, ideal: 55, tolerance: 25)
-                    let precisionMatch = self.closeness(value: profile.precision, ideal: 55, tolerance: 25)
+                    let epsilonMatch = Self.closeness(value: profile.epsilon, ideal: 45, tolerance: 25)
+                    let somaticMatch = Self.closeness(value: profile.somaticBias, ideal: 85, tolerance: 20)
+                    let thresholdMatch = Self.closeness(value: profile.threshold, ideal: 55, tolerance: 25)
+                    let precisionMatch = Self.closeness(value: profile.precision, ideal: 55, tolerance: 25)
                     return (epsilonMatch + somaticMatch + thresholdMatch + precisionMatch) / 4
                 }
             ),
@@ -380,10 +375,10 @@ class ProfileManager: ObservableObject {
             (
                 .cognitiveArchitect,
                 { profile in
-                    let epsilonMatch = self.closeness(value: profile.epsilon, ideal: 55, tolerance: 25)
-                    let precisionMatch = self.closeness(value: profile.precision, ideal: 90, tolerance: 15)
-                    let thresholdMatch = self.closeness(value: profile.threshold, ideal: 75, tolerance: 20)
-                    let somaticMatch = self.closeness(value: profile.somaticBias, ideal: 40, tolerance: 20)
+                    let epsilonMatch = Self.closeness(value: profile.epsilon, ideal: 55, tolerance: 25)
+                    let precisionMatch = Self.closeness(value: profile.precision, ideal: 90, tolerance: 15)
+                    let thresholdMatch = Self.closeness(value: profile.threshold, ideal: 75, tolerance: 20)
+                    let somaticMatch = Self.closeness(value: profile.somaticBias, ideal: 40, tolerance: 20)
                     return (epsilonMatch + precisionMatch + thresholdMatch + somaticMatch) / 4
                 }
             ),
@@ -391,12 +386,12 @@ class ProfileManager: ObservableObject {
             (
                 .dynamicResponder,
                 { profile in
-                    let epsilonMatch = self.closeness(value: profile.epsilon, ideal: 85, tolerance: 20)
-                    let somaticMatch = self.closeness(value: profile.somaticBias, ideal: 70, tolerance: 25)
-                    let interactionMatch = self.closeness(
+                    let epsilonMatch = Self.closeness(value: profile.epsilon, ideal: 85, tolerance: 20)
+                    let somaticMatch = Self.closeness(value: profile.somaticBias, ideal: 70, tolerance: 25)
+                    let interactionMatch = Self.closeness(
                         value: profile.interactionScore, ideal: 80, tolerance: 25
                     )
-                    let thresholdMatch = self.closeness(value: profile.threshold, ideal: 60, tolerance: 20)
+                    let thresholdMatch = Self.closeness(value: profile.threshold, ideal: 60, tolerance: 20)
                     return (epsilonMatch + somaticMatch + interactionMatch + thresholdMatch) / 4
                 }
             )
@@ -449,12 +444,14 @@ class ProfileManager: ObservableObject {
     /// Exports profile to JSON format
     private func exportToJSON(profile: QuizProfile) async -> Data? {
         let apgiProfile = await self.enhancedProfile(from: profile.results)
-        let profileType = self.determineProfileType(for: apgiProfile)
+        let profileType = Self.determineProfileType(for: apgiProfile)
 
         let exportData: [String: Any] = [
             "instrument_id": APGIIdentifiers.instrument,
             "analysis_mode": APGIIdentifiers.analysisMode,
             "excluded_from_norms": true,
+            "provenance": Dictionary(uniqueKeysWithValues: (profile.provenance ?? .legacy).fields),
+            "export_writer": Dictionary(uniqueKeysWithValues: ResultProvenance.current.fields),
             "profile": [
                 "id": profile.id.uuidString,
                 "name": profile.name,
@@ -478,7 +475,7 @@ class ProfileManager: ObservableObject {
             return try JSONSerialization.data(withJSONObject: exportData, options: .prettyPrinted)
         } catch {
             os_log(
-                "Failed to serialize profile to JSON: %{public}@", log: self.log, type: .error,
+                "Failed to serialize profile to JSON: %{private}@", log: self.log, type: .error,
                 error.localizedDescription
             )
             return nil
@@ -532,73 +529,15 @@ class ProfileManager: ObservableObject {
         let tempFile = tempDir.appendingPathComponent(filename)
 
         do {
-            try data.write(to: tempFile)
+            try data.write(to: tempFile, options: .withoutOverwriting)
             return tempFile
         } catch {
             os_log(
-                "Failed to write export file: %{public}@", log: self.log, type: .error,
+                "Failed to write export file: %{private}@", log: self.log, type: .error,
                 error.localizedDescription
             )
             return nil
         }
-    }
-
-    private func timelineSnapshots(excluding profile: QuizProfile) async -> [ReportSnapshot] {
-        var snapshots: [ReportSnapshot] = []
-
-        for savedProfile in self.profiles.filter({ $0.id != profile.id }) {
-            let savedApgi = await self.enhancedProfile(from: savedProfile.results)
-            let savedType = self.determineProfileType(for: savedApgi)
-            snapshots.append(
-                ReportSnapshot(
-                    name: savedProfile.name,
-                    date: savedProfile.dateCreated,
-                    profileType: savedType,
-                    apgiProfile: savedApgi
-                )
-            )
-        }
-
-        return snapshots
-    }
-}
-
-// MARK: - Profile Analysis Extensions
-
-extension ProfileManager {
-    /// State accessibility cannot be inferred from this unvalidated questionnaire.
-    func rankedStatesForProfile(_ profile: APGIProfile) -> [StateAccessibility] { [] }
-
-    private func parseStateParameters(_ state: PsychologicalState) -> StateParameters {
-        StateParameters(
-            epsilon: self.extractNumericValue(from: state.predictionError),
-            precision: self.extractNumericValue(from: state.precision),
-            threshold: self.extractNumericValue(from: state.threshold),
-            somaticBias: self.extractNumericValue(from: state.somaticBias)
-        )
-    }
-
-    /// Extracts a numeric value from a state's parameter string (e.g., "1.5-2.0" -> 1.75)
-    private func extractNumericValue(from string: String) -> Double? {
-        // Remove any non-numeric characters except decimal points and minus signs
-        let numericString =
-            string
-                .replacingOccurrences(of: "[^0-9.-]", with: " ", options: .regularExpression)
-                .components(separatedBy: .whitespaces)
-                .filter { !$0.isEmpty }
-                .first ?? "0"
-
-        // Handle ranges (e.g., "1.5-2.0" -> average of 1.5 and 2.0)
-        if numericString.contains("-") {
-            let values = numericString.components(separatedBy: "-")
-                .prefix(2)
-                .compactMap { Double($0) }
-            if values.count == 2 {
-                return (values[0] + values[1]) / 2.0
-            }
-        }
-
-        return Double(numericString)
     }
 
     #if os(macOS)
@@ -617,11 +556,11 @@ extension ProfileManager {
                let bitmapImage = NSBitmapImageRep(data: tiffData),
                let pngData = bitmapImage.representation(using: .png, properties: [:]) {
                 do {
-                    try pngData.write(to: tempFile)
+                    try pngData.write(to: tempFile, options: .withoutOverwriting)
                     return tempFile
                 } catch {
                     os_log(
-                        "Failed to write PNG file: %{public}@", log: self.log, type: .error,
+                        "Failed to write PNG file: %{private}@", log: self.log, type: .error,
                         error.localizedDescription
                     )
                 }
@@ -685,7 +624,7 @@ struct ProfileChartView: View {
                 .padding(.bottom)
         }
         .frame(width: 800, height: 600)
-        .background(Color.white)
+        .background(AppColors.primaryBackground)
     }
 }
 
@@ -721,20 +660,6 @@ extension DateFormatter {
     }()
 }
 
-struct StateParameters {
-    let epsilon: Double?
-    let precision: Double?
-    let threshold: Double?
-    let somaticBias: Double?
-}
-
-struct StateAccessibility: Identifiable {
-    let id = UUID()
-    let state: PsychologicalState
-    let score: Double
-    let explanation: String
-}
-
 // MARK: - QuizProfile Model
 
 struct QuizProfile: Identifiable, Codable, Equatable, Sendable {
@@ -743,13 +668,14 @@ struct QuizProfile: Identifiable, Codable, Equatable, Sendable {
     let dateCreated: Date
     var dateModified: Date
     var results: [String: Int]
+    var provenance: ResultProvenance?
 
     var parameterSummary: String {
         """
-        ε: \(self.results["epsilon"] ?? 0)
-        π: \(self.results["precision"] ?? 0)
+        \(ScoreLabels.reactivity): \(self.results["epsilon"] ?? 0)
+        \(ScoreLabels.prioritisation): \(self.results["precision"] ?? 0)
         \(ScoreLabels.threshold): \(self.results["threshold"] ?? 0)
-        β: \(self.results["somatic"] ?? 0)
+        \(ScoreLabels.bodySignal): \(self.results["somatic"] ?? 0)
         """
     }
 
@@ -768,24 +694,5 @@ struct QuizProfile: Identifiable, Codable, Equatable, Sendable {
 
     var somaticBias: Double {
         Double(self.results["somatic"] ?? 0)
-    }
-
-    /// Demographic properties for export compatibility
-    var age: Int {
-        self.results["age"] ?? 0
-    }
-
-    var gender: String {
-        // Since results are Int, perhaps demographics are not stored
-        // Return empty string for now
-        ""
-    }
-
-    var education: String {
-        ""
-    }
-
-    var occupation: String {
-        ""
     }
 }

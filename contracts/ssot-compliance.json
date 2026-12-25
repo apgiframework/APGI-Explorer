@@ -1,0 +1,421 @@
+{
+  "schema": "explorer-ssot-controls/1",
+  "framework_version": "1.2",
+  "component": "APGI Explorer exploratory questionnaire",
+  "claim": "Development controls only; full release approval pending",
+  "registry_commit": "3c5d6d97025514234d059fcd5ba26b587f2f0130",
+  "sources": {
+    "SRC-SSOT-V12D": {
+      "path": "contracts/ssot-v1.2/APGI-Single-Source-of-Truth.md",
+      "title": "APGI Single Source of Truth v1.2 (released author’s version)",
+      "version": "1.2",
+      "captured_on": "2026-12-25",
+      "uri": "user-supplied APGI-Single-Source-of-Truth.md (release-v1.2)",
+      "sha256": "e6ba466abb8c281e801862d502a12ec81b066660f769b1cc5458bc7aa7e10c7b",
+      "locator": "complete snapshot",
+      "owner": "Dimitry Pesochin / APGI Framework",
+      "verification_status": "release source hash-pinned; independent scientific review was not performed",
+      "license": "CC-BY-4.0"
+    },
+    "REG-SYMBOLS": {
+      "path": "contracts/ssot-v1.2/symbols.json",
+      "title": "apgi-lean symbol registry",
+      "version": "apgi-symbols/1",
+      "captured_on": "2026-12-05",
+      "uri": "https://github.com/apgiframework/apgi-lean/blob/3c5d6d97025514234d059fcd5ba26b587f2f0130/specification/symbols.json",
+      "sha256": "6254a5513deb55578c42ba9855d0d1a92c3ccc75e671e85a0e44fa13959745c7",
+      "locator": "complete snapshot",
+      "owner": "Dimitry Pesochin / APGI Framework",
+      "verification_status": "hash-pinned; independent scientific approval pending",
+      "license": "CC-BY-4.0"
+    },
+    "REG-PARAMETERS": {
+      "path": "contracts/ssot-v1.2/parameters.json",
+      "title": "apgi-lean parameter registry",
+      "version": "apgi-parameters/2",
+      "captured_on": "2026-12-05",
+      "uri": "https://github.com/apgiframework/apgi-lean/blob/3c5d6d97025514234d059fcd5ba26b587f2f0130/specification/parameters.json",
+      "sha256": "a013e5375ba2a6f736b56d41b76d99b5e027250b4468a54fb15b14e2e5808724",
+      "locator": "complete snapshot",
+      "owner": "Dimitry Pesochin / APGI Framework",
+      "verification_status": "hash-pinned; independent scientific approval pending",
+      "license": "CC-BY-4.0"
+    },
+    "REG-SOURCES": {
+      "path": "contracts/ssot-v1.2/source-manifest.json",
+      "title": "apgi-lean source manifest",
+      "version": "apgi-source-manifest/2",
+      "captured_on": "2026-12-05",
+      "uri": "https://github.com/apgiframework/apgi-lean/blob/3c5d6d97025514234d059fcd5ba26b587f2f0130/specification/source-manifest.json",
+      "sha256": "bb0c43262c1e42f085393e3062b4079b45ba68328fa7b3f0658524a108973be7",
+      "locator": "complete snapshot",
+      "owner": "Dimitry Pesochin / APGI Framework",
+      "verification_status": "hash-pinned; independent scientific approval pending",
+      "license": "CC-BY-4.0"
+    },
+    "REG-BLOCKERS": {
+      "path": "contracts/ssot-v1.2/blockers.json",
+      "title": "apgi-lean blocker register",
+      "version": "snapshot",
+      "captured_on": "2026-12-05",
+      "uri": "https://github.com/apgiframework/apgi-lean/blob/3c5d6d97025514234d059fcd5ba26b587f2f0130/specification/blockers.json",
+      "sha256": "5381840e297e904784fe355d9b9cda23814ef99aa8d95bde094c6ea41ec733b6",
+      "locator": "complete snapshot",
+      "owner": "Dimitry Pesochin / APGI Framework",
+      "verification_status": "hash-pinned; independent scientific approval pending",
+      "license": "CC-BY-4.0"
+    }
+  },
+  "precedence": "SSOT §3 by scope. Registry snapshot never overrides OSF methods or the supplied SSOT. Conflicts remain unresolved until human review.",
+  "applicability": [
+    {
+      "section": 1,
+      "status": "pending-human-release",
+      "reason": "Pinned reference and app controls exist; scientific source/release decisions require named human owners. No full release certification is inferred.",
+      "evidence": [
+        "contracts/ssot-approvals.json",
+        "scripts/check_ssot_compliance.py"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 2,
+      "status": "implemented-controls",
+      "reason": "Descriptive self-report and explicitly unreviewed illustrations; no canonical model measurement, empirical confirmation or biological calibration is claimed.",
+      "evidence": [
+        "APGI-Explorer/Core/ScientificProvenance.swift",
+        "APGI-Explorer/StateDetailView.swift",
+        "APGI-Explorer/ResultsView.swift"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 3,
+      "status": "pending-human-release",
+      "reason": "Pinned reference and app controls exist; scientific source/release decisions require named human owners. No full release certification is inferred.",
+      "evidence": [
+        "contracts/ssot-approvals.json",
+        "scripts/check_ssot_compliance.py"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 4,
+      "status": "implemented-controls",
+      "reason": "Descriptive self-report and explicitly unreviewed illustrations; no canonical model measurement, empirical confirmation or biological calibration is claimed.",
+      "evidence": [
+        "APGI-Explorer/Core/ScientificProvenance.swift",
+        "APGI-Explorer/StateDetailView.swift",
+        "APGI-Explorer/ResultsView.swift"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 5,
+      "status": "implemented-controls",
+      "reason": "Descriptive self-report and explicitly unreviewed illustrations; no canonical model measurement, empirical confirmation or biological calibration is claimed.",
+      "evidence": [
+        "APGI-Explorer/Core/ScientificProvenance.swift",
+        "APGI-Explorer/StateDetailView.swift",
+        "APGI-Explorer/ResultsView.swift"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 6,
+      "status": "implemented-controls",
+      "reason": "Descriptive self-report and explicitly unreviewed illustrations; no canonical model measurement, empirical confirmation or biological calibration is claimed.",
+      "evidence": [
+        "APGI-Explorer/Core/ScientificProvenance.swift",
+        "APGI-Explorer/StateDetailView.swift",
+        "APGI-Explorer/ResultsView.swift"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 7,
+      "status": "not-implemented-or-claimed",
+      "reason": "No scientific equation solver.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 8,
+      "status": "not-implemented-or-claimed",
+      "reason": "No dynamic allostatic threshold implementation.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 9,
+      "status": "not-implemented-or-claimed",
+      "reason": "No sampled ignition or observation model.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 10,
+      "status": "not-implemented-or-claimed",
+      "reason": "No timestep pipeline.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 11,
+      "status": "not-implemented-or-claimed",
+      "reason": "No scientific configuration manifest or extension execution.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 12,
+      "status": "not-implemented-or-claimed",
+      "reason": "No temporal-stratum or oscillatory model.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 13,
+      "status": "not-implemented-or-claimed",
+      "reason": "No reservoir model.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 14,
+      "status": "implemented-controls",
+      "reason": "Descriptive self-report and explicitly unreviewed illustrations; no canonical model measurement, empirical confirmation or biological calibration is claimed.",
+      "evidence": [
+        "APGI-Explorer/Core/ScientificProvenance.swift",
+        "APGI-Explorer/StateDetailView.swift",
+        "APGI-Explorer/ResultsView.swift"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 15,
+      "status": "not-implemented-or-claimed",
+      "reason": "No physical/information bridge or AU calibration.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 16,
+      "status": "implemented-controls",
+      "reason": "Descriptive self-report and explicitly unreviewed illustrations; no canonical model measurement, empirical confirmation or biological calibration is claimed.",
+      "evidence": [
+        "APGI-Explorer/Core/ScientificProvenance.swift",
+        "APGI-Explorer/StateDetailView.swift",
+        "APGI-Explorer/ResultsView.swift"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 17,
+      "status": "not-implemented-or-claimed",
+      "reason": "No participant model fitting or recovered parameters.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 18,
+      "status": "not-implemented-or-claimed",
+      "reason": "No model comparison.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 19,
+      "status": "not-implemented-or-claimed",
+      "reason": "No registered prediction adjudication.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 20,
+      "status": "not-implemented-or-claimed",
+      "reason": "No protocol execution; research remains off.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 21,
+      "status": "not-implemented-or-claimed",
+      "reason": "No statistical or falsification decisions.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 22,
+      "status": "not-implemented-or-claimed",
+      "reason": "No scientific revisions to governing authorities.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 23,
+      "status": "not-implemented-or-claimed",
+      "reason": "No clinical classifier or diagnostic use.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 24,
+      "status": "applicable-subset",
+      "reason": "Instrument, storage, consent and provenance tests apply. Scientific model vectors TC-04–TC-20 and Lean proofs are not questionnaire tests. Owner approval of scope remains pending.",
+      "evidence": [
+        "APGI-ExplorerTests/ExplorerContractTests.swift",
+        "Tests/ExplorerCoreTests/ScorerTests.swift",
+        "scripts/check_ssot_compliance.py"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 25,
+      "status": "not-implemented-or-claimed",
+      "reason": "Not a Lean proof component.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 26,
+      "status": "not-implemented-or-claimed",
+      "reason": "Explorer is not APGI Verify; no evidence review or public prediction registry is operated.",
+      "evidence": [
+        "APGI-Explorer/Core/ScoreLabels.swift",
+        "README.md"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 27,
+      "status": "implemented-controls",
+      "reason": "Descriptive self-report and explicitly unreviewed illustrations; no canonical model measurement, empirical confirmation or biological calibration is claimed.",
+      "evidence": [
+        "APGI-Explorer/Core/ScientificProvenance.swift",
+        "APGI-Explorer/StateDetailView.swift",
+        "APGI-Explorer/ResultsView.swift"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 28,
+      "status": "pending-human-release",
+      "reason": "Pinned reference and app controls exist; scientific source/release decisions require named human owners. No full release certification is inferred.",
+      "evidence": [
+        "contracts/ssot-approvals.json",
+        "scripts/check_ssot_compliance.py"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 29,
+      "status": "pending-human-release",
+      "reason": "Pinned reference and app controls exist; scientific source/release decisions require named human owners. No full release certification is inferred.",
+      "evidence": [
+        "contracts/ssot-approvals.json",
+        "scripts/check_ssot_compliance.py"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 30,
+      "status": "pending-human-release",
+      "reason": "Pinned reference and app controls exist; scientific source/release decisions require named human owners. No full release certification is inferred.",
+      "evidence": [
+        "contracts/ssot-approvals.json",
+        "scripts/check_ssot_compliance.py"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 31,
+      "status": "pending-human-release",
+      "reason": "Pinned reference and app controls exist; scientific source/release decisions require named human owners. No full release certification is inferred.",
+      "evidence": [
+        "contracts/ssot-approvals.json",
+        "scripts/check_ssot_compliance.py"
+      ],
+      "approved_exclusion": false
+    },
+    {
+      "section": 32,
+      "status": "pending-human-release",
+      "reason": "Pinned reference and app controls exist; scientific source/release decisions require named human owners. No full release certification is inferred.",
+      "evidence": [
+        "contracts/ssot-approvals.json",
+        "scripts/check_ssot_compliance.py"
+      ],
+      "approved_exclusion": false
+    }
+  ],
+  "content_mapping": {
+    "questionnaire_scores": {
+      "source": "APGI-Explorer/Core/APGIScorer.swift",
+      "scope": "instrument item means only; no canonical APGI symbol equivalence"
+    },
+    "state_content": {
+      "source": "APGI-Explorer/PsychologicalStateExamples.swift",
+      "status": "Proposed",
+      "evidence_grade": "E0",
+      "verification": "unresolved",
+      "record_id": "ILLUSTRATION-{state.id}"
+    },
+    "scope_notice": {
+      "source_id": "SRC-SSOT-V12D",
+      "locator": "§§2, 2.1, 2.3"
+    },
+    "illustration_notice": {
+      "source_id": "SRC-SSOT-V12D",
+      "locator": "§§4, 5, 16, 27.1"
+    }
+  }
+}

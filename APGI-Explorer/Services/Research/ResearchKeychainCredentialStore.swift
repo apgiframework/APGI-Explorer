@@ -37,12 +37,15 @@ nonisolated final class ResearchKeychainBox<Value: Codable & Sendable>: @uncheck
 
   func save(_ value: Value) throws {
     let data = try JSONEncoder().encode(value)
-    SecItemDelete(query as CFDictionary)
     var item = query
     item[kSecValueData as String] = data
     item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
     item[kSecAttrSynchronizable as String] = false
-    let status = SecItemAdd(item as CFDictionary, nil)
+    var status = SecItemAdd(item as CFDictionary, nil)
+    if status == errSecDuplicateItem {
+      let attributes = [kSecValueData as String: data]
+      status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+    }
     guard status == errSecSuccess else { throw StoreError.osStatus(status) }
   }
 

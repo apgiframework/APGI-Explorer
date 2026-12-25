@@ -1,9 +1,22 @@
+import PDFKit
 import SwiftUI
 import XCTest
 @testable import APGI_Explorer
 
 @MainActor
 final class RadarComparisonTests: XCTestCase {
+  func testAllComparisonViewsUseStableRowsForIdenticalNames() {
+    let first = QuizProfile(id: UUID(), name: "A", dateCreated: Date(), dateModified: Date(),
+                            results: ["epsilon": 12, "precision": 33, "threshold": 77, "somatic": 87])
+    let second = QuizProfile(id: UUID(), name: "A", dateCreated: Date(), dateModified: Date(),
+                             results: ["epsilon": 90, "precision": 42, "threshold": 27, "somatic": 2])
+    let rows = ComparisonScore.rows(first, second)
+    XCTAssertEqual(rows.map(\.id), ScoreLabels.approved)
+    XCTAssertEqual(rows.map(\.value1), [12, 33, 77, 87])
+    XCTAssertEqual(rows.map(\.value2), [90, 42, 27, 2])
+    XCTAssertEqual(rows.map(\.id), ComparisonScore.rows(second, first).map(\.id))
+  }
+
   func testResultsRadarRadiusStaysFiniteAndNonnegative() {
     let cases: [(CGSize, CGFloat)] = [
       (CGSize(width: 0, height: 0), 0),
@@ -17,6 +30,26 @@ final class RadarComparisonTests: XCTestCase {
       let radius = APGIRadarChart.radius(for: size)
       XCTAssertTrue(radius.isFinite)
       XCTAssertEqual(radius, expected)
+    }
+  }
+
+  func testPDFContainsTheFreshlyRenderedComparison() throws {
+    let renderer = ImageRenderer(content: Text("Comparison A and B").frame(width: 480, height: 240))
+    let data = try XCTUnwrap(ProfileComparisonView.pdfData(using: renderer))
+    let document = try XCTUnwrap(PDFDocument(data: data))
+    XCTAssertEqual(document.pageCount, 1)
+    XCTAssertEqual(document.page(at: 0)?.bounds(for: .mediaBox).size, CGSize(width: 480, height: 240))
+    XCTAssertTrue(try XCTUnwrap(document.string).contains("Comparison A and B"))
+  }
+
+  func testCollapsedComparisonCanvasHasValidFrames() {
+    for width in [CGFloat.zero, 10, -10, .nan, .infinity] {
+      let geometry = RadarComparisonGeometry(size: CGSize(width: width, height: 90))
+      for axis in 0..<4 {
+        let frame = geometry.labelFrame(axis: axis)
+        XCTAssertTrue(frame.size.width.isFinite && frame.size.width >= 0)
+        XCTAssertTrue(frame.origin.x.isFinite)
+      }
     }
   }
 
@@ -57,9 +90,7 @@ final class RadarComparisonTests: XCTestCase {
       let tiff = try XCTUnwrap(image.tiffRepresentation)
       let bitmap = try XCTUnwrap(NSBitmapImageRep(data: tiff))
       let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
-      let url = FileManager.default.temporaryDirectory.appendingPathComponent("apgi-radar-preview-\(Int(width)).png")
-      try png.write(to: url)
-      NSLog("Radar layout preview: %@", url.path)
+      XCTAssertFalse(png.isEmpty)
       XCTAssertEqual(image.size.width, width, accuracy: 1)
       XCTAssertEqual(image.size.height, 420, accuracy: 1)
     }

@@ -4,20 +4,17 @@ import XCTest
 
 @MainActor
 final class ContextualHelpManagerTests: XCTestCase {
+  private let suite = "ExplorerTests.\(UUID().uuidString)"
   // swiftlint:disable:next implicitly_unwrapped_optional
   private var helpManager: ContextualHelpManager!
 
   override func setUpWithError() throws {
     continueAfterFailure = false
-    self.helpManager = ContextualHelpManager.shared
-    // Reset completed tutorials for clean test state
-    UserDefaults.standard.removeObject(forKey: "completedTutorials")
-    self.helpManager.resetCompletedTutorials()
+    self.helpManager = ContextualHelpManager(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
   }
 
   override func tearDownWithError() throws {
-    // Clean up UserDefaults
-    UserDefaults.standard.removeObject(forKey: "completedTutorials")
+    UserDefaults.standard.removePersistentDomain(forName: suite)
     self.helpManager = nil
   }
 

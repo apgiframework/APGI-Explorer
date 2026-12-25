@@ -55,7 +55,7 @@ class ResearchExportManager: ObservableObject {
 
   private func scoreRows(_ profile: ProfileExport) -> [[String]] {
     let scores = profile.apgiScores
-    return [
+    let rows = [
       ["Metric", "Value", "Category", "Description"],
       ["epsilon", String(scores.epsilon), "Self-report", ScoreLabels.reactivity],
       ["precision", String(scores.precision), "Self-report", ScoreLabels.prioritisation],
@@ -66,6 +66,9 @@ class ResearchExportManager: ObservableObject {
       ["analysis_mode", APGIIdentifiers.analysisMode, "Metadata", "Excluded from norms"],
       ["Export_Date", ISO8601DateFormatter().string(from: profile.timestamp), "Metadata", "Export timestamp"]
     ]
+    let provenance = profile.provenance.fields.map { [$0.0, $0.1, "Original result", $0.0] }
+    let writer = profile.exportWriter.fields.map { ["writer_" + $0.0, $0.1, "Export writer", $0.0] }
+    return rows + provenance + writer
   }
 
   private func exportCSV(_ profile: ProfileExport) throws -> Data {
@@ -92,12 +95,17 @@ class ResearchExportManager: ObservableObject {
 
   private func exportRData(_ profile: ProfileExport) throws -> Data {
     // An executable R source file, explicitly exported with .R rather than .RData.
+    let fields = profile.provenance.fields + profile.exportWriter.fields.map { ("writer_" + $0.0, $0.1) }
+    let comments = fields.map { key, value in
+      "# \(key): \(value.components(separatedBy: .newlines).joined(separator: " "))"
+    }.joined(separator: "\n")
     let rows = scoreRows(profile).dropFirst().prefix(4)
     let keys = rows.map { "\"\($0[0])\"" }.joined(separator: ", ")
     let values = rows.map { $0[1] }.joined(separator: ", ")
     return Data("""
     # APGI Profile Data Export
     # Exploratory self-report; excluded from norms. No validated trait interpretation.
+    \(comments)
     apgi_data <- data.frame(metric = c(\(keys)), value = c(\(values)))
     saveRDS(apgi_data, file = "apgi_profile.rds")
     save(apgi_data, file = "apgi_profile.RData")
@@ -108,6 +116,8 @@ class ResearchExportManager: ObservableObject {
     // Generate XLSX using OOXML format
     let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+
+    defer { try? FileManager.default.removeItem(at: tempDir) }
 
     let xlDir = tempDir.appendingPathComponent("xl")
     try FileManager.default.createDirectory(at: xlDir, withIntermediateDirectories: true)
@@ -185,11 +195,11 @@ class ResearchExportManager: ObservableObject {
           colLetter = "A"
         }
         let cellRef = "\(colLetter)\(rowNum)"
-        if Double(cell) != nil {
+        if colIndex == 1, row[2] == "Self-report", Double(cell)?.isFinite == true {
           sheetXML += "<c r=\"\(cellRef)\"><v>\(cell)</v></c>"
         } else {
           sheetXML +=
-            "<c r=\"\(cellRef)\" t=\"str\"><v>\(cell.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;"))</v></c>"
+            "<c r=\"\(cellRef)\" t=\"inlineStr\"><is><t xml:space=\"preserve\">\(xmlEscape(cell))</t></is></c>"
         }
       }
       sheetXML += "</row>"
@@ -214,15 +224,11 @@ class ResearchExportManager: ObservableObject {
       process.waitUntilExit()
 
       guard process.terminationStatus == 0 else {
-        try? FileManager.default.removeItem(at: tempDir)
         throw ExportError.unknown
       }
 
-      let zipData = try Data(contentsOf: zipFile)
-      try FileManager.default.removeItem(at: tempDir)
-      return zipData
+      return try Data(contentsOf: zipFile)
     #else
-      try? FileManager.default.removeItem(at: tempDir)
       throw ExportError.unsupportedFormat
     #endif
   }
@@ -233,7 +239,7 @@ class ResearchExportManager: ObservableObject {
       title = {APGI Explorer exploratory self-report},
       author = {APGI Explorer},
       year = {\(Calendar.current.component(.year, from: profile.timestamp))},
-      note = {Instrument apgi-explorer-35; exploratory; excluded from norms},
+      note = {\((profile.provenance.fields + profile.exportWriter.fields.map { ("writer_" + $0.0, $0.1) }).map { "\($0.0): \($0.1)" }.joined(separator: "; "))},
       howpublished = {APGI Explorer Application}
     }
     """
@@ -247,6 +253,7 @@ class ResearchExportManager: ObservableObject {
     %A APGI Explorer
     %D \(Calendar.current.component(.year, from: profile.timestamp))
     %X Instrument apgi-explorer-35; exploratory; excluded from norms
+    \((profile.provenance.fields + profile.exportWriter.fields.map { ("writer_" + $0.0, $0.1) }).map { "%Z \($0.0): \($0.1)" }.joined(separator: "\n"))
     %9 Local self-report summary
     """
     return Data(citation.utf8)
@@ -263,11 +270,17 @@ class ResearchExportManager: ObservableObject {
   }
 
   private func generateAPAReport(profile: ProfileExport) -> String {
-    let rows = scoreRows(profile).dropFirst().map { "\($0[3]): \($0[1])" }.joined(separator: "\n")
+    let rows = scoreRows(profile).dropFirst().prefix(5).map { "\($0[3]): \($0[1])" }.joined(separator: "\n")
     return """
     APGI Explorer — Exploratory Self-Report
 
     \(rows)
+
+    Original result provenance
+    \(profile.provenance.fields.map { "\($0.0.replacingOccurrences(of: "_", with: " ")): \($0.1)" }.joined(separator: "\n"))
+
+    Export writer provenance
+    \(profile.exportWriter.fields.map { "\($0.0.replacingOccurrences(of: "_", with: " ")): \($0.1)" }.joined(separator: "\n"))
 
     These local item averages describe responses to the apgi-explorer-35 questionnaire.
     They are not validated psychological measures, diagnoses, predictions or population norms.
@@ -296,11 +309,6 @@ class ResearchExportManager: ObservableObject {
       let pdfData = NSMutableData()
 
       UIGraphicsBeginPDFContextToData(pdfData, pageRect, pdfMetaData)
-      UIGraphicsBeginPDFPage()
-
-      let context = UIGraphicsGetCurrentContext()
-      context?.setFillColor(UIColor.black.cgColor)
-
       let paragraphStyle = NSMutableParagraphStyle()
       paragraphStyle.alignment = .left
 
@@ -309,8 +317,19 @@ class ResearchExportManager: ObservableObject {
         NSAttributedString.Key.paragraphStyle: paragraphStyle
       ]
 
-      let textRect = CGRect(x: 50, y: 50, width: 512, height: 692)
-      content.draw(in: textRect, withAttributes: attributes)
+      UIGraphicsBeginPDFPage()
+      var top: CGFloat = 50
+      for line in content.components(separatedBy: "\n") {
+        let text = (line.isEmpty ? " " : line) as NSString
+        let height = max(16, ceil(text.boundingRect(with: CGSize(width: 512, height: 1000),
+                        options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: attributes, context: nil).height) + 4)
+        if top + height > 742 {
+          UIGraphicsBeginPDFPage()
+          top = 50
+        }
+        text.draw(in: CGRect(x: 50, y: top, width: 512, height: height), withAttributes: attributes)
+        top += height
+      }
 
       UIGraphicsEndPDFContext()
 
@@ -330,9 +349,7 @@ class ResearchExportManager: ObservableObject {
       }
       var mediaBox = pageRect
       let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil)
-
-      context?.beginPDFPage(NSDictionary())
-      context?.setFillColor(NSColor.black.cgColor)
+      guard let context else { throw ExportError.pdfGenerationFailed }
 
       let paragraphStyle = NSMutableParagraphStyle()
       paragraphStyle.alignment = .left
@@ -342,11 +359,25 @@ class ResearchExportManager: ObservableObject {
         NSAttributedString.Key.paragraphStyle: paragraphStyle
       ]
 
-      let textRect = CGRect(x: 50, y: 50, width: 512, height: 692)
-      (content as NSString).draw(in: textRect, withAttributes: attributes)
-
-      context?.endPDFPage()
-      context?.closePDF()
+      context.beginPDFPage(nil)
+      NSGraphicsContext.saveGraphicsState()
+      NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+      var top: CGFloat = 742
+      for line in content.components(separatedBy: "\n") {
+        let text = (line.isEmpty ? " " : line) as NSString
+        let height = max(16, ceil(text.boundingRect(with: CGSize(width: 512, height: 1000),
+                        options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: attributes).height) + 4)
+        if top - height < 50 {
+          context.endPDFPage()
+          context.beginPDFPage(nil)
+          top = 742
+        }
+        text.draw(in: CGRect(x: 50, y: top - height, width: 512, height: height), withAttributes: attributes)
+        top -= height
+      }
+      NSGraphicsContext.restoreGraphicsState()
+      context.endPDFPage()
+      context.closePDF()
 
       return pdfData as Data
     #endif

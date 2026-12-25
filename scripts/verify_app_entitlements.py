@@ -3,6 +3,9 @@ import argparse
 import plistlib
 import subprocess
 
+if not __debug__:
+    raise SystemExit('Verification requires Python assertions. Run without -O or PYTHONOPTIMIZE.')
+
 parser = argparse.ArgumentParser()
 parser.add_argument('app')
 args = parser.parse_args()

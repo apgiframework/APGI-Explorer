@@ -22,7 +22,7 @@ class ErrorHandlingManager: ObservableObject {
 
     // Log the error
     os_log(
-      "Error in %{public}@: %{public}@", log: OSLog.default, type: .error, context,
+      "Error in %{private}@: %{private}@", log: OSLog.default, type: .error, context,
       error.localizedDescription)
 
     // Show appropriate UI feedback
@@ -108,7 +108,7 @@ enum AppError: LocalizedError {
         "Psychological state with ID \(id) could not be found in the database. The state may have been removed or the ID is incorrect."
     case .invalidParameters:
       return
-        "Invalid APGI parameters detected. One or more parameters (epsilon, precision, threshold, or somatic bias) are outside the expected range."
+        "Invalid saved scores. One or more questionnaire score values are outside the display range."
     case .networkError(let error):
       return
         "Network connection error: \(error.localizedDescription). Please check your internet connection and try again."
@@ -154,7 +154,7 @@ enum AppError: LocalizedError {
       "Ensure all parameter values are within valid ranges (0-100 for most parameters) and try again"
     case .quizValidationFailed(let result):
       if result.completionRate < 0.9 {
-        "Complete all \(30 - Int(result.completionRate * 30)) remaining quiz questions for accurate results"
+        "Answer all 35 questions to see your results."
       } else {
         "Review your responses for consistency (\(result.warnings.count) warnings detected) and adjust as needed"
       }

@@ -220,7 +220,7 @@ struct AdaptiveStack<Content: View>: View {
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
   var body: some View {
-    if AdaptiveLayoutSystem.isRegularWidth, self.horizontalSizeClass == .regular {
+    if self.horizontalSizeClass == .regular {
       HStack(spacing: AdaptiveLayoutSystem.spacingForDevice()) {
         self.content
       }

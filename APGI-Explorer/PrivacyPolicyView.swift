@@ -19,7 +19,7 @@ struct PrivacyPolicyView: View {
               .fontWeight(.bold)
               .foregroundColor(AppColors.primaryText)
 
-            Text("Last updated: October 27, 2026")
+            Text("Last updated: December 13, 2026")
               .font(.caption)
               .foregroundColor(AppColors.secondaryText)
           }
@@ -33,6 +33,15 @@ struct PrivacyPolicyView: View {
           )
             .font(.body)
           self.privacyPolicyContent
+
+          InfoCard(title: "Retention and deletion") {
+            Text("Personal answers, sessions and saved profiles remain locally until you delete them. App-created"
+              + " backups have no automatic expiry. Delete All Data removes personal sessions, saved profiles,"
+              + " recognized app backups and crash reports. Exported files and copies in external backups remain"
+              + " under your control; app settings remain. Research requires a separate reviewed study policy and"
+              + " is disabled.")
+              .font(.body)
+          }
 
           // Data Collection Section
           self.dataCollectionSection
@@ -90,9 +99,9 @@ struct PrivacyPolicyView: View {
               + "generated profiles are stored locally on your device."
           )
           Text(
-            "• **Usage Analytics**: Anonymous usage patterns to improve the app experience (optional)."
+            "• **Usage Analytics**: Usage logging is disabled in this release."
           )
-          Text("• **Crash Reports**: Technical information when the app crashes (optional).")
+          Text("• **Crash Reports**: Local technical reports for uncaught exceptions (optional).")
           Text("• **Device Information**: Basic device type and OS version for compatibility.")
         }
         .font(.body)
@@ -103,8 +112,8 @@ struct PrivacyPolicyView: View {
         VStack(alignment: .leading, spacing: LayoutConstants.smallSpacing) {
           Text("• **Profile Generation**: To create and store your psychological profiles.")
           Text(
-            "• **Local diagnostics**: Analytics and crash-reporting preferences control local diagnostics; "
-              + "this release does not send them to a server."
+            "• **Local diagnostics**: You can opt in to local exception reports. "
+              + "This release does not send them to a server."
           )
         }
         .font(.body)
@@ -126,7 +135,7 @@ struct PrivacyPolicyView: View {
         VStack(alignment: .leading, spacing: LayoutConstants.smallSpacing) {
           Text("• **Access and export**: You can view and export saved profiles.")
           Text("• **Delete**: Settings can delete local profiles, sessions and app-created backups. Exported files remain.")
-          Text("• **Consent**: Choose what data to share for analytics and crash reporting.")
+          Text("• **Consent**: Choose whether to save crash reports locally.")
         }
         .font(.body)
       }
@@ -268,7 +277,7 @@ struct ConsentReviewSheet: View {
 
             if isAccepted {
               Text(
-                "You have previously accepted the Privacy Policy. Your consent allows us to provide analytics and crash reporting features."
+                "You have previously accepted the Privacy Policy. You can change your local crash reporting preference in Privacy settings."
               )
               .font(.body)
               .foregroundColor(.secondary)

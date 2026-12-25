@@ -59,26 +59,32 @@ actor ResearchCredentialManager {
   func validAccessToken() async throws -> String {
     guard let current = try store.load() else { throw ResearchCredentialError.signedOut }
     if current.accessExpiry.timeIntervalSince(now()) > skew { return current.accessToken }
-    if let inflight { return try await inflight.value.accessToken }
-
     let startedEpoch = epoch
-    let refresher = refresher
-    let task = Task { try await refresher.refresh(refreshToken: current.refreshToken) }
-    inflight = task
-    do {
-      var fresh = try await task.value
-      guard startedEpoch == epoch else { throw ResearchCredentialError.cancelled }
-      if fresh.refreshToken.isEmpty { fresh.refreshToken = current.refreshToken }
-      try store.save(fresh)
-      inflight = nil
-      return fresh.accessToken
-    } catch {
-      if startedEpoch == epoch {
-        inflight = nil
-        if (error as? ResearchCredentialError) == .refreshRejected { try? store.clear() }
+    let task: Task<ResearchCredentials, Error>
+    if let inflight {
+      task = inflight
+    } else {
+      // All waiters share the durable save and its failure, not just the HTTP response.
+      task = Task {
+        defer { if startedEpoch == epoch { inflight = nil } }
+        do {
+          var fresh = try await refresher.refresh(refreshToken: current.refreshToken)
+          guard startedEpoch == epoch else { throw ResearchCredentialError.cancelled }
+          if fresh.refreshToken.isEmpty { fresh.refreshToken = current.refreshToken }
+          try store.save(fresh)
+          return fresh
+        } catch {
+          if startedEpoch == epoch, (error as? ResearchCredentialError) == .refreshRejected {
+            try store.clear()
+          }
+          throw error
+        }
       }
-      throw error
+      inflight = task
     }
+    let fresh = try await task.value
+    guard startedEpoch == epoch else { throw ResearchCredentialError.cancelled }
+    return fresh.accessToken
   }
 
   func signOut() throws {

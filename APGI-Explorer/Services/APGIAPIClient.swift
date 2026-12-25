@@ -21,7 +21,7 @@ enum APGIAPIError: Error, LocalizedError {
   }
 }
 
-/// The API has no pinned item-bank or verified event-upload contract yet.
+/// Pinned development contracts do not constitute release approval.
 /// This release cannot enable research or paid products through remote flags alone.
 struct ExplorerReleasePolicy: Equatable {
   let validationResults: Bool

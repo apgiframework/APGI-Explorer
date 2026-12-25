@@ -3,7 +3,7 @@ import Foundation
 import SwiftUI
 
 class AppState: ObservableObject {
-  @AppStorage("hasCompletedOnboarding") var hasCompletedOnboarding: Bool = false
+  @Published private(set) var hasCompletedOnboarding = UserDefaultsManager.shared.hasCompletedOnboarding
 
   static let shared = AppState()
 
@@ -11,6 +11,7 @@ class AppState: ObservableObject {
   }
 
   func completeOnboarding() {
+    UserDefaultsManager.shared.hasCompletedOnboarding = true
     self.hasCompletedOnboarding = true
   }
 }

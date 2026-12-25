@@ -4,16 +4,17 @@ import XCTest
 
 @MainActor
 final class LocalizationTests: XCTestCase {
+  private let suite = "ExplorerTests.\(UUID().uuidString)"
   // swiftlint:disable:next implicitly_unwrapped_optional
   var localizationManager: LocalizationManager!
 
   override func setUpWithError() throws {
     continueAfterFailure = false
-    self.localizationManager = LocalizationManager.shared
-    self.localizationManager.setLanguage(.english)
+    self.localizationManager = LocalizationManager(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
   }
 
   override func tearDownWithError() throws {
+    UserDefaults.standard.removePersistentDomain(forName: suite)
     self.localizationManager = nil
   }
 

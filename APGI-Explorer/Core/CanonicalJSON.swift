@@ -37,7 +37,7 @@ nonisolated enum CanonicalJSON {
     case .object(let members):
       out += "{"
       let pairs = members.sorted {
-        Array($0.key.unicodeScalars.map(\.value)).lexicographicallyPrecedes(Array($1.key.unicodeScalars.map(\.value)))
+        $0.key.unicodeScalars.lexicographicallyPrecedes($1.key.unicodeScalars)
       }
       for (index, pair) in pairs.enumerated() {
         if index > 0 { out += "," }

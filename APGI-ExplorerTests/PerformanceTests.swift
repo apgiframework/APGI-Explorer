@@ -27,7 +27,7 @@ final class PerformanceTests: XCTestCase {
   }
 
   func testKeychainPerformance() {
-    let keychain = KeychainManager.shared
+    let keychain = KeychainManager(service: "ExplorerTests.\(UUID().uuidString)")
     let testData = Data("performance_test_data".utf8)
 
     measure {
@@ -61,7 +61,7 @@ final class PerformanceTests: XCTestCase {
   private func generateTestAnswers(count: Int, seed: Int) -> [Int: Int] {
     var answers: [Int: Int] = [:]
     for i in 0..<count {
-      answers[i + 1] = (seed + i) % 5 + 1
+      answers[i + 1] = (seed + i) % 4 + 1
     }
     return answers
   }

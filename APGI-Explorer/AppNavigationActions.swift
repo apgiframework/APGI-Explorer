@@ -4,6 +4,8 @@ import SwiftUI
 struct AppNavigationActions: ViewModifier {
   var showsHelp = true
   var showsSettings = true
+  @State private var showingHowToUseApp = false
+  @State private var showingOnboarding = false
 
   func body(content: Content) -> some View {
     content
@@ -11,11 +13,22 @@ struct AppNavigationActions: ViewModifier {
         #if os(iOS)
           ToolbarItemGroup(placement: .topBarTrailing) {
             if self.showsHelp {
-              NavigationLink(destination: HowToUseAppView()) {
-                Image(systemName: "questionmark.circle")
+              Menu {
+                Button {
+                  self.showingHowToUseApp = true
+                } label: {
+                  Label("How to use the app", systemImage: "book")
+                }
+
+                Button {
+                  self.showingOnboarding = true
+                } label: {
+                  Label("Replay onboarding", systemImage: "sparkles")
+                }
+              } label: {
+                Label("Help", systemImage: "questionmark.circle")
               }
-              .accessibilityLabel("How to use the app")
-              .accessibilityHint("Open the app guide")
+              .accessibilityHint("Open the app guide or replay onboarding")
             }
             if self.showsSettings {
               NavigationLink(destination: SettingsView()) {
@@ -32,6 +45,12 @@ struct AppNavigationActions: ViewModifier {
                 Label("How to use the app", systemImage: "questionmark.circle")
               }
               .accessibilityHint("Open the app guide")
+
+              Button {
+                self.showingOnboarding = true
+              } label: {
+                Label("Replay onboarding", systemImage: "sparkles")
+              }
             }
             if self.showsSettings {
               NavigationLink(destination: SettingsView()) {
@@ -41,6 +60,27 @@ struct AppNavigationActions: ViewModifier {
             }
           }
         #endif
+      }
+      .sheet(isPresented: self.$showingHowToUseApp) {
+        NavigationStack {
+          HowToUseAppView()
+            .toolbar {
+              ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { self.showingHowToUseApp = false }
+              }
+            }
+        }
+      }
+      .sheet(isPresented: self.$showingOnboarding) {
+        NavigationStack {
+          OnboardingView(onFinished: { self.showingOnboarding = false })
+            .environmentObject(AppState.shared)
+            .toolbar {
+              ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { self.showingOnboarding = false }
+              }
+            }
+        }
       }
   }
 }

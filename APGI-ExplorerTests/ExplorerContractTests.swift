@@ -120,6 +120,33 @@ final class ExplorerContractTests: XCTestCase {
     XCTAssertTrue(restored.snapshot(at: 6).excludedFromNorms)
   }
 
+  func testNewSessionDropsAnswersEventsAndSessionIdentity() {
+    let model = QuizModel()
+    let original = model.sessionID
+    model.presentQuestion(at: 6)
+    model.selectAnswer(2)
+    model.startNewSession()
+    XCTAssertNotEqual(original, model.sessionID)
+    XCTAssertEqual(model.currentQuestionIndex, 0)
+    XCTAssertTrue(model.answers.isEmpty)
+    XCTAssertTrue(model.events.isEmpty)
+    model.selectAnswer(3)
+    XCTAssertEqual(model.events.first?.sequence, 0)
+    XCTAssertNil(model.events.first?.previousValue)
+  }
+
+  func testLocalAnalyticsRequiresExplicitEnableAndHonorsDisable() {
+    var messages: [String] = []
+    let service = ConsoleAnalyticsService { messages.append($0) }
+    service.track(event: .quizCompleted)
+    XCTAssertTrue(messages.isEmpty)
+    service.enable(true)
+    service.track(event: .stateViewed)
+    service.enable(false)
+    service.track(event: .profileCreated)
+    XCTAssertEqual(messages, ["state_viewed"])
+  }
+
   func testCompletionRequiresItemSetAndValues() {
     let model = QuizModel()
     model.answers = complete
@@ -282,6 +309,7 @@ final class ExplorerExportContractTests: XCTestCase {
     let manager = ProfileManager()
     let exportedURL = await manager.getExportURL(for: profile, format: .rData)
     let url = try XCTUnwrap(exportedURL)
+    defer { try? FileManager.default.removeItem(at: url) }
     XCTAssertEqual(url.pathExtension, "R")
     let script = try String(contentsOf: url, encoding: .utf8)
     XCTAssertTrue(script.contains("save(apgi_data, file ="))
@@ -316,6 +344,7 @@ extension ExplorerExportContractTests {
                               results: ["epsilon": 38, "precision": 38, "threshold": 38, "somatic": 38])
     let exportedURL = await ProfileManager().getExportURL(for: profile, format: .pdf)
     let url = try XCTUnwrap(exportedURL)
+    defer { try? FileManager.default.removeItem(at: url) }
     let data = try Data(contentsOf: url)
     XCTAssertEqual(try XCTUnwrap(String(data: data.prefix(5), encoding: .utf8)), "%PDF-")
   }

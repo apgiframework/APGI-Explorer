@@ -6,10 +6,6 @@ import SwiftUI
 
 /// A centralized dependency injection container that manages shared app instances
 class AppDependencies: ObservableObject {
-  // MARK: - Published Properties
-
-  @Published private(set) var profileManager: ProfileManager
-
   // MARK: - Core Dependencies
 
   let stateModel: StateModel
@@ -27,8 +23,7 @@ class AppDependencies: ObservableObject {
     // Initialize all properties first
     self.stateModel = StateModel()
     self.transitionModel = StateTransitionModel()
-    self.profileManager = ProfileManager()
-    self.analyticsService = ConsoleAnalyticsService()
+    self.analyticsService = ConsoleAnalyticsService.shared
     self.stateSearchService = StateSearchService()
   }
 
@@ -53,22 +48,12 @@ class AppDependencies: ObservableObject {
     self.transitionModel
   }
 
-  /// Provides dependencies for views that need ProfileManager
-  func getProfileManager() -> ProfileManager {
-    self.profileManager
-  }
-
   func getAnalyticsService() -> AnalyticsService {
     self.analyticsService
   }
 
   func getStateSearchService() -> StateSearchService {
     self.stateSearchService
-  }
-
-  /// Clears all cached similarity calculations
-  func clearStateCache() {
-    self.stateModel.clearCache()
   }
 }
 

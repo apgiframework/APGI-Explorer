@@ -38,7 +38,7 @@ struct InteractiveStateView: View {
             primary: self.state,
             comparisons: self.comparisonStates.compactMap { self.getState($0) }
           )
-          .frame(height: 300)
+          .fixedSize(horizontal: false, vertical: true)
           .padding()
 
           // Interactive parameter explorer
@@ -50,12 +50,9 @@ struct InteractiveStateView: View {
           .padding()
 
           // Nearby states visualization
-          if self.stateModel.isLoadingSimilarStates {
-            LoadingIndicator(message: "Finding similar states...", size: .medium)
-              .padding()
-          } else if !self.nearbyStates.isEmpty {
+          if !self.nearbyStates.isEmpty {
             self.nearbyStatesView
-          } else if !self.stateModel.isLoadingSimilarStates {
+          } else {
             EmptyStateView.noSimilarStates
               .padding()
           }
@@ -70,18 +67,13 @@ struct InteractiveStateView: View {
       .refreshable {
         await self.loadDefaultComparisons()
       }
-      .overlay {
-        if self.stateModel.isLoadingStates {
-          LoadingOverlay(message: "Loading states...")
-        }
-      }
       .navigationTitle("State Explorer")
       #if os(iOS)
         .navigationBarTitleDisplayMode(.large)
       #endif
     }
     .onAppear {
-      self.analytics.track(event: .stateViewed(id: self.state.id, name: self.state.name))
+      self.analytics.track(event: .stateViewed)
       Task {
         await self.loadDefaultComparisons()
       }
@@ -101,13 +93,16 @@ struct InteractiveStateView: View {
         .fontWeight(.bold)
         .foregroundColor(AppColors.primaryText)
 
-      Text(self.state.description)
+      Text(self.state.displayDescription)
         .font(.subheadline)
         .foregroundColor(AppColors.secondaryText)
 
+      Text(ScientificProvenance.illustrationNotice)
+        .font(.caption).foregroundStyle(.secondary)
+
       // Parameter summary
       VStack(alignment: .leading, spacing: 4) {
-        self.parameterSummaryRow("Illustrative reactivity", self.state.predictionError)
+        self.parameterSummaryRow("Illustrative input", self.state.predictionError)
         self.parameterSummaryRow("Illustrative information prioritisation", self.state.precision)
         self.parameterSummaryRow("Illustrative attention", self.state.threshold)
         self.parameterSummaryRow("Illustrative body-signal attention", self.state.somaticBias)
@@ -134,7 +129,7 @@ struct InteractiveStateView: View {
 
   private var nearbyStatesView: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text("Similar States")
+      Text("Nearby illustrations")
         .font(.headline)
         .fontWeight(.semibold)
         .foregroundColor(AppColors.primaryText)
@@ -160,7 +155,7 @@ struct InteractiveStateView: View {
                 .lineLimit(1)
                 .foregroundColor(AppColors.primaryText)
 
-              Text(nearbyState.description)
+              Text(nearbyState.displayDescription)
                 .font(.caption)
                 .foregroundColor(AppColors.secondaryText)
                 .lineLimit(2)
@@ -186,7 +181,7 @@ struct InteractiveStateView: View {
   private var transitionSection: some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack {
-        Text("Common Transitions")
+        Text("Illustrative transition scenarios")
           .font(.headline)
           .fontWeight(.semibold)
           .foregroundColor(AppColors.primaryText)
@@ -227,6 +222,7 @@ struct InteractiveStateView: View {
   private func loadDefaultComparisons() async {
     // Load some default comparison states based on similarity
     let similarStates = await findSimilarStates(to: state, limit: 3)
+    self.nearbyStates = similarStates
     self.comparisonStates = similarStates.map(\.id)
   }
 
@@ -245,7 +241,7 @@ struct InteractiveStateView: View {
     // parse the parameter values more accurately and calculate distances
     let filteredStates =
       allStates
-      .filter { $0.id != self.state.id }
+      .filter { $0.id != self.state.id && $0.hasComparableCoordinates(to: self.state) }
       .map {
         ($0, self.calculateParameterDistance(state: $0, parameter: parameter, targetValue: value))
       }

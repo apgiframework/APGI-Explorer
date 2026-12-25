@@ -25,16 +25,12 @@ struct TransitionView: View {
           Text(toState.name)
             .font(.subheadline)
           Spacer()
-          Text(
-            String(
-              format: "%.0f%%", self.transition.probability * DataConstants.probabilityMultiplier)
-          )
-          .font(.caption.monospacedDigit())
-          .foregroundColor(.secondary)
+          Text("Uncalibrated scenario")
+            .font(.caption).foregroundStyle(.secondary)
         }
 
         if !self.transition.triggers.isEmpty {
-          Text("Triggers:")
+          Text("Illustrative conditions:")
             .font(.caption2)
             .foregroundColor(.secondary)
           ForEach(Array(self.transition.triggers.enumerated()), id: \.offset) { _, trigger in

@@ -8,6 +8,7 @@ struct UserDataExport: Codable {
   let appVersion: String
   let deviceInfo: [String: String]
   let exportFormat: String = "APGI UserData Export v1.0"
+  var exportWriter: ResultProvenance = .current
 
   enum CodingKeys: String, CodingKey {
     case profiles
@@ -15,6 +16,7 @@ struct UserDataExport: Codable {
     case appVersion
     case deviceInfo
     case exportFormat
+    case exportWriter
   }
 }
 

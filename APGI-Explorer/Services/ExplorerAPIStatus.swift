@@ -24,21 +24,3 @@ final class ExplorerAPIStatus: ObservableObject {
     }
   }
 }
-
-struct ExplorerAPIStatusView: View {
-  @ObservedObject private var status = ExplorerAPIStatus.shared
-  var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      Text("APGI API").font(.headline)
-      Link(APGIIdentifiers.api.absoluteString, destination: APGIIdentifiers.api)
-      Text(status.message).foregroundStyle(.secondary).textSelection(.enabled)
-      Text("Personal answers stay on this device. Research participation and paid products are unavailable in this release.")
-        .font(.caption).foregroundStyle(.secondary)
-      Button(status.isChecking ? "Checking…" : "Check connection") {
-        Task { await status.refresh() }
-      }.disabled(status.isChecking)
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding()
-  }
-}

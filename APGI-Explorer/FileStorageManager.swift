@@ -2,6 +2,36 @@ import Combine
 import Foundation
 import os.log
 
+/// These folders can contain unrelated files. Never follow a linked folder or
+/// pass a directory to removeItem, which recursively removes its contents.
+enum ManagedFiles {
+  static func checkDirectory(_ directory: URL, create: Bool = false) throws -> Bool {
+    let manager = FileManager.default
+    if create { try manager.createDirectory(at: directory, withIntermediateDirectories: true) }
+    do {
+      // A stored URL may cache resource values from before a directory was replaced.
+      let attributes = try manager.attributesOfItem(atPath: directory.path)
+      guard (attributes[.type] as? FileAttributeType) == .typeDirectory else {
+        throw PersistenceControllerError.directoryAccessFailed
+      }
+      return true
+    } catch CocoaError.fileReadNoSuchFile where !create {
+      return false
+    }
+  }
+
+  static func matching(in directory: URL, named predicate: (URL) -> Bool) throws -> [URL] {
+    guard try checkDirectory(directory) else { return [] }
+    let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey]
+    let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(keys))
+    return try files.filter { url in
+      guard predicate(url) else { return false }
+      let values = try url.resourceValues(forKeys: keys)
+      return values.isRegularFile == true && values.isSymbolicLink == false
+    }
+  }
+}
+
 @MainActor
 class FileStorageManager: ObservableObject {
   static let shared = FileStorageManager()
@@ -32,7 +62,7 @@ class FileStorageManager: ObservableObject {
     do {
       try fileManager.createDirectory(at: fallback, withIntermediateDirectories: true)
       os_log(
-        "Using fallback storage directory at %{public}@",
+        "Using fallback storage directory at %{private}@",
         log: OSLog.default,
         type: .error,
         fallback.path
@@ -41,7 +71,7 @@ class FileStorageManager: ObservableObject {
     } catch {
       storageIsTemporary = true
       os_log(
-        "Failed to create fallback storage directory (%{public}@). Using temporary directory.",
+        "Failed to create fallback storage directory (%{private}@). Using temporary directory.",
         log: OSLog.default,
         type: .fault,
         error.localizedDescription
@@ -57,6 +87,10 @@ class FileStorageManager: ObservableObject {
   private lazy var backupsDirectory: URL = {
     self.documentsDirectory.appendingPathComponent("Backups", isDirectory: true)
   }()
+
+  init(documentsDirectory: URL? = nil) {
+    if let documentsDirectory { self.documentsDirectory = documentsDirectory }
+  }
 
   private func requireDurableStorage() throws {
     _ = documentsDirectory
@@ -78,7 +112,7 @@ class FileStorageManager: ObservableObject {
   func exportProfile(_ profile: QuizProfile, to url: URL? = nil) throws -> URL {
     if url == nil {
       try requireDurableStorage()
-      try fileManager.createDirectory(at: exportsDirectory, withIntermediateDirectories: true)
+      _ = try ManagedFiles.checkDirectory(exportsDirectory, create: true)
     }
     // CRIT-003 Fix: Check available disk space before export
     let requiredSpace: UInt64 = 1024 * 1024  // 1MB minimum estimate
@@ -105,7 +139,7 @@ class FileStorageManager: ObservableObject {
         ExportUtilities.generateExportFilename(profile: profile, format: .json))
 
     do {
-      try data.write(to: destinationURL)
+      try data.write(to: destinationURL, options: url == nil ? .withoutOverwriting : .atomic)
       return destinationURL
     } catch {
       // CRIT-003 Fix: Provide better error handling for write failures
@@ -126,7 +160,7 @@ class FileStorageManager: ObservableObject {
 
   func createBackup() async throws -> URL {
     try requireDurableStorage()
-    try fileManager.createDirectory(at: backupsDirectory, withIntermediateDirectories: true)
+    _ = try ManagedFiles.checkDirectory(backupsDirectory, create: true)
     guard !deletionInProgress else { throw CancellationError() }
     let generation = backupGeneration
     let timestamp = ISO8601DateFormatter().string(from: Date())
@@ -147,7 +181,7 @@ class FileStorageManager: ObservableObject {
     encoder.dateEncodingStrategy = .iso8601
 
     let data = try encoder.encode(backup)
-    try data.write(to: backupURL)
+    try data.write(to: backupURL, options: .withoutOverwriting)
 
     return backupURL
   }
@@ -171,27 +205,16 @@ class FileStorageManager: ObservableObject {
 
   func listBackups() throws -> [URL] {
     try requireDurableStorage()
-    guard fileManager.fileExists(atPath: backupsDirectory.path) else { return [] }
-    let contents = try fileManager.contentsOfDirectory(
-      at: self.backupsDirectory,
-      includingPropertiesForKeys: [.creationDateKey],
-      options: .skipsHiddenFiles
-    )
-
-    return
-      contents
-      .filter { $0.pathExtension == "json" }
-      .sorted { url1, url2 in
-        let date1 =
-          (try? url1.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date.distantPast
-        let date2 =
-          (try? url2.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date.distantPast
-        return date1 > date2
-      }
+    // UTC timestamps written by createBackup sort chronologically by filename.
+    return try ManagedFiles.matching(in: backupsDirectory, named: Self.isAppBackup)
+      .sorted { $0.lastPathComponent > $1.lastPathComponent }
   }
 
   func deleteBackup(at url: URL) throws {
-    try self.fileManager.removeItem(at: url)
+    guard let backup = try listBackups().first(where: { $0.standardizedFileURL == url.standardizedFileURL }) else {
+      throw CocoaError(.fileWriteNoPermission)
+    }
+    try fileManager.removeItem(at: backup)
   }
 
   // MARK: - Automatic Backup Scheduling
@@ -242,11 +265,7 @@ class FileStorageManager: ObservableObject {
 
   /// Only remove files created by this app; the shared Backups folder may contain other files.
   func deletePersonalBackups() throws {
-    try requireDurableStorage()
-    let directory = backupsDirectory
-    guard fileManager.fileExists(atPath: directory.path) else { return }
-    for url in try fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-      where Self.isAppBackup(url) {
+    for url in try listBackups() {
       try fileManager.removeItem(at: url)
     }
   }
@@ -255,7 +274,10 @@ class FileStorageManager: ObservableObject {
     guard url.pathExtension == "json" else { return false }
     let name = url.deletingPathExtension().lastPathComponent
     guard name.hasPrefix("backup_") else { return false }
-    return ISO8601DateFormatter().date(from: String(name.dropFirst("backup_".count))) != nil
+    let stamp = String(name.dropFirst("backup_".count))
+    let formatter = ISO8601DateFormatter()
+    guard let date = formatter.date(from: stamp) else { return false }
+    return formatter.string(from: date) == stamp
   }
 
   private func checkAndPerformBackup() {
@@ -280,7 +302,7 @@ class FileStorageManager: ObservableObject {
         os_log("Automatic backup completed successfully", log: OSLog.default, type: .info)
       } catch {
         os_log(
-          "Automatic backup failed: %{public}@", log: OSLog.default, type: .error,
+          "Automatic backup failed: %{private}@", log: OSLog.default, type: .error,
           error.localizedDescription)
 
         // Send system alert if enabled
@@ -298,7 +320,11 @@ class FileStorageManager: ObservableObject {
     let prefs = UserDefaultsManager.shared
     return [
       "preferredChartStyle": prefs.preferredChartStyle.rawValue,
-      "theme": prefs.theme.rawValue,
+      "theme": ThemeManager.shared.currentTheme.rawValue,
+      "defaultComparisonMode": prefs.defaultComparisonMode.rawValue,
+      "showChartGrid": UserDefaults.standard.object(forKey: "showChartGrid") as? Bool ?? true,
+      "showTooltips": UserDefaults.standard.object(forKey: "showTooltips") as? Bool ?? true,
+      "fontSize": UserDefaults.standard.object(forKey: "fontSize") as? Double ?? 16,
       "showConfidenceIndicators": prefs.showConfidenceIndicators,
       "autoSaveEnabled": prefs.autoSaveEnabled,
       "soundEffectsEnabled": prefs.soundEffectsEnabled,
@@ -317,6 +343,16 @@ class FileStorageManager: ObservableObject {
     if let theme = settings["theme"] as? String,
       let appTheme = AppTheme(rawValue: theme) {
       prefs.theme = appTheme
+      ThemeManager.shared.setTheme(appTheme)
+    }
+    if let raw = settings["defaultComparisonMode"] as? String, let mode = ComparisonMode(rawValue: raw) {
+      prefs.defaultComparisonMode = mode
+    }
+    for key in ["showChartGrid", "showTooltips"] {
+      if let value = settings[key] as? Bool { UserDefaults.standard.set(value, forKey: key) }
+    }
+    if let size = settings["fontSize"] as? NSNumber, (12...20).contains(size.doubleValue) {
+      UserDefaults.standard.set(size.doubleValue, forKey: "fontSize")
     }
 
     if let showConfidence = settings["showConfidenceIndicators"] as? Bool {
@@ -326,6 +362,9 @@ class FileStorageManager: ObservableObject {
     if let autoSave = settings["autoSaveEnabled"] as? Bool {
       prefs.autoSaveEnabled = autoSave
     }
+
+    if let sounds = settings["soundEffectsEnabled"] as? Bool { prefs.soundEffectsEnabled = sounds }
+    if let haptics = settings["hapticsEnabled"] as? Bool { prefs.hapticsEnabled = haptics }
   }
 }
 

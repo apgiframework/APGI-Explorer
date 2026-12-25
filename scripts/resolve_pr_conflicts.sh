@@ -9,31 +9,35 @@ BASE_BRANCH="${1:-origin/main}"
 CONFLICT_FILES=(
   "APGI-Explorer/AppDelegate.swift"
   "APGI-Explorer/CrashReportingManager.swift"
-  "APGI-Explorer/FileOperationRecoveryManager.swift"
   "APGI-Explorer/FileStorageManager.swift"
   "APGI-Explorer/MenuBarView.swift"
   "APGI-Explorer/ScreenshotAutomationEngine.swift"
   "APGI-Explorer/SettingsView.swift"
-  "APGI-Explorer/SettingsViews/CloudSyncSettingsView.swift"
   "APGI-Explorer/SettingsViews/DataPrivacySettingsView.swift"
-  "AUDIT_FINDINGS_2026-04-18.md"
   "README.md"
 )
+
+if [[ "$BASE_BRANCH" == -* ]] || ! git check-ref-format "refs/heads/$BASE_BRANCH"; then
+  echo "Invalid base branch" >&2
+  exit 1
+fi
+if [[ -n "$(git status --porcelain)" ]] || git rev-parse --quiet --verify MERGE_HEAD >/dev/null; then
+  echo "Start from a clean working tree with no merge in progress." >&2
+  exit 1
+fi
 
 echo "[1/4] Fetching latest refs..."
 git fetch --all --prune
 
 echo "[2/4] Starting merge from ${BASE_BRANCH}..."
-merge_output="$(git merge --no-commit --no-ff "${BASE_BRANCH}" 2>&1 || true)"
-echo "${merge_output}"
-
-if [[ "${merge_output}" == *"Already up to date."* ]]; then
-  echo "Branch is already up to date with ${BASE_BRANCH}. Nothing to resolve."
-  exit 0
-fi
-
-if [[ "${merge_output}" == *"CONFLICT"* ]]; then
-  echo "Merge reported conflicts. Applying deterministic conflict resolution..."
+if git merge --no-commit --no-ff "$BASE_BRANCH"; then
+  if ! git rev-parse --quiet --verify MERGE_HEAD >/dev/null; then
+    echo "Branch is already up to date."
+    exit 0
+  fi
+elif ! git rev-parse --quiet --verify MERGE_HEAD >/dev/null || [[ -z "$(git ls-files -u)" ]]; then
+  echo "Merge failed without resolvable conflicts." >&2
+  exit 1
 fi
 
 echo "[3/4] Resolving known conflict files with --ours..."
@@ -46,18 +50,13 @@ for f in "${CONFLICT_FILES[@]}"; do
 done
 
 # If any unknown conflicts remain, fail clearly so they are handled explicitly.
-if git diff --name-only --diff-filter=U | grep -q .; then
+if [[ -n "$(git diff --name-only --diff-filter=U)" ]]; then
   echo "ERROR: unresolved conflicts remain:"
   git diff --name-only --diff-filter=U
   exit 2
 fi
 
 echo "[4/4] Finalizing merge commit..."
-if git diff --cached --quiet; then
-  echo "No staged merge changes found. Aborting merge state."
-  git merge --abort || true
-  exit 0
-fi
-
+# Record both parents even when every resolved file matches our version.
 git commit -m "Merge ${BASE_BRANCH} and resolve recurring PR conflicts"
 echo "Done."

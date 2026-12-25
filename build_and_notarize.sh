@@ -5,13 +5,11 @@ set -e
 # Configuration
 PROJECT_NAME="APGI-Explorer"
 SCHEME="APGI-Explorer"
-WORKSPACE="APGI-Explorer.xcworkspace"
 PROJECT="APGI-Explorer.xcodeproj"
 BUILD_DIR="build"
-ARCHIVE_PATH="$BUILD_DIR/$PROJECT_NAME.xcarchive"
-EXPORT_PATH="$BUILD_DIR/Export"
 APP_NAME="$PROJECT_NAME.app"
-DMG_NAME="$PROJECT_NAME-1.0.dmg"
+RELEASE_VERSION="${RELEASE_VERSION:-1.2}"
+DMG_NAME="$PROJECT_NAME-$RELEASE_VERSION.dmg"
 
 # Colors for output
 RED='\033[0;31m'
@@ -53,11 +51,12 @@ check_requirements() {
     print_status "Requirements check passed."
 }
 
-# Clean previous builds
-clean_build() {
-    print_status "Cleaning previous builds..."
-    rm -rf "$BUILD_DIR"
+# Keep prior build outputs intact.
+prepare_build() {
     mkdir -p "$BUILD_DIR"
+    BUILD_DIR="$(mktemp -d "$BUILD_DIR/release.XXXXXXXX")"
+    ARCHIVE_PATH="$BUILD_DIR/$PROJECT_NAME.xcarchive"
+    EXPORT_PATH="$BUILD_DIR/Export"
 }
 
 # Build the app
@@ -69,6 +68,7 @@ build_app() {
                -configuration Release \
                -derivedDataPath "$BUILD_DIR/DerivedData" \
                -archivePath "$ARCHIVE_PATH" \
+               MARKETING_VERSION="$RELEASE_VERSION" \
                archive
     
     if [ $? -eq 0 ]; then
@@ -108,7 +108,7 @@ create_export_options() {
     <key>method</key>
     <string>mac-application</string>
     <key>teamID</key>
-    <string>YOUR_TEAM_ID</string>
+    <string>939E3R72F7</string>
     <key>signingStyle</key>
     <string>automatic</string>
     <key>destination</key>
@@ -125,7 +125,7 @@ create_export_options() {
 </dict>
 </plist>
 EOF
-        print_warning "Please update YOUR_TEAM_ID in exportOptions.plist"
+        print_warning "Using the configured APGI distribution team ID 939E3R72F7."
     fi
 }
 
@@ -193,7 +193,7 @@ notarize_app() {
         --apple-id "$APPLE_ID" \
         --password "$APPLE_ID_PASSWORD" \
         --team-id "$TEAM_ID" \
-        --file "$DMG_NAME" \
+        "$DMG_NAME" \
         --wait)
     
     if echo "$NOTARIZATION_RESULT" | grep -q "Accepted"; then
@@ -246,34 +246,18 @@ verify_build() {
 run_tests() {
     print_status "Running automated tests..."
     
-    # Run unit tests
-    xcodebuild test \
-        -project "$PROJECT" \
-        -scheme "$SCHEME" \
-        -destination 'platform=macOS' \
-        -derivedDataPath "$BUILD_DIR/DerivedData" \
-        ONLY_ACTIVE_ARCH=NO
-    
-    if [ $? -eq 0 ]; then
-        print_status "Unit tests passed."
-    else
-        print_warning "Unit tests failed. Continuing with build..."
-    fi
-    
-    # Run UI tests
-    xcodebuild test \
-        -project "$PROJECT" \
-        -scheme "$SCHEME" \
-        -destination 'platform=macOS' \
-        -derivedDataPath "$BUILD_DIR/DerivedData" \
-        -only-testing:APGI_ExplorerUITests \
-        ONLY_ACTIVE_ARCH=NO
-    
-    if [ $? -eq 0 ]; then
-        print_status "UI tests passed."
-    else
-        print_warning "UI tests failed. Continuing with build..."
-    fi
+    # The UI target has a separate shared scheme.
+    for test_scheme in "$SCHEME" "APGI-ExplorerUITests"; do
+        xcodebuild test \
+            -project "$PROJECT" \
+            -scheme "$test_scheme" \
+            -destination 'platform=macOS' \
+            -derivedDataPath "$BUILD_DIR/DerivedData" \
+            -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 30 \
+            -maximum-test-execution-time-allowance 60
+    done
 }
 
 # Main execution
@@ -282,8 +266,8 @@ main() {
     
     check_requirements
     create_export_options
+    prepare_build
     run_tests
-    clean_build
     build_app
     export_app
     create_dmg
@@ -294,7 +278,7 @@ main() {
     print_status "Output: $DMG_NAME"
     
     if [ -n "$APPLE_ID" ]; then
-        print_status "The DMG is ready for distribution on the Mac App Store or direct download."
+        print_status "Notarization complete. Confirm release approvals and distribution channel before publishing."
     else
         print_status "The DMG is ready for local testing. Set Apple ID credentials for notarization."
     fi

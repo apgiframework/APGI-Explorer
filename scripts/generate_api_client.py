@@ -20,6 +20,9 @@ import hashlib
 import json
 from pathlib import Path
 
+if not __debug__:
+    raise SystemExit('Verification requires Python assertions. Run without -O or PYTHONOPTIMIZE.')
+
 ROOT = Path(__file__).resolve().parents[1]
 METHODS = ('get', 'post', 'put', 'patch', 'delete')
 LOCATIONS = {'path', 'query', 'header', 'cookie'}

@@ -6,7 +6,6 @@ struct EnhancedProfileChart: View {
   let comparisonProfiles: [APGIProfile]
 
   @ObservedObject private var performanceManager = PerformanceManager.shared
-  @StateObject private var performanceTracker = PerformanceTracker()
 
   @Environment(\.animationSpeed) private var animationSpeed
 
@@ -41,56 +40,11 @@ struct EnhancedProfileChart: View {
   }
   @AppStorage("showDataPoints") internal var showDataPoints: Bool = true
   @AppStorage("showValuesOnBars") internal var showValuesOnBars: Bool = true
-  @AppStorage("allowZooming") internal var allowZooming: Bool = true
   @AppStorage("normalizeValues") internal var normalizeValues: Bool = true
-  @AppStorage("showAverageProfile") var showAverageProfile: Bool = false
   @AppStorage("showDifferencesOnly") var showDifferencesOnly: Bool = false
 
-  // Performance optimization: Cache computed properties
-  @State private var cachedHistoricalData: [HistoricalDataPoint]?
-  @State private var cachedProfileDataPoints: [ChartDataPoint]?
-  @State private var cachedComparisonData: [ChartDataPoint]?
-
-  /// Memory management: Track view visibility
-  @State private var isVisible = false
-
-  /// Performance optimization: Lazy load and cache historical data
-  private var historicalData: [HistoricalDataPoint] {
-    if let cached = cachedHistoricalData {
-      return cached
-    }
-
-    let data = self.performanceTracker.track("historicalDataGeneration") {
-      // Generate sample data for last 7 days
-      var data: [HistoricalDataPoint] = []
-      for dayIndex in 0..<7 {
-        guard let date = Calendar.current.date(byAdding: .day, value: -dayIndex, to: Date()) else {
-          continue
-        }
-        let variation = Double.random(in: -10...10)
-        data.append(
-          HistoricalDataPoint(
-            date: date,
-            epsilon: max(0, min(100, self.profile.epsilon + variation)),
-            precision: max(0, min(100, self.profile.precision + variation)),
-            threshold: max(0, min(100, self.profile.threshold + variation)),
-            somaticBias: max(0, min(100, self.profile.somaticBias + variation))
-          ))
-      }
-      return data.sorted { $0.date < $1.date }
-    }
-
-    self.cachedHistoricalData = data
-    return data
-  }
-
-  /// Performance optimization: Cache profile data points
   internal var profileDataPoints: [ChartDataPoint] {
-    if let cached = cachedProfileDataPoints {
-      return cached
-    }
-
-    let data = [
+    [
       ChartDataPoint(
         parameter: ScoreLabels.reactivity, value: profile.epsilon,
         profileName: String(describing: self.profile.epsilonCategory).capitalized),
@@ -104,54 +58,41 @@ struct EnhancedProfileChart: View {
         parameter: ScoreLabels.bodySignal, value: self.profile.somaticBias,
         profileName: String(describing: self.profile.somaticCategory).capitalized)
     ]
-
-    self.cachedProfileDataPoints = data
-    return data
   }
 
-  /// Performance optimization: Cache comparison data and limit comparisons
   var comparisonData: [ChartDataPoint] {
-    if let cached = cachedComparisonData {
-      return cached
-    }
+    var data: [ChartDataPoint] = []
 
-    let data = self.performanceTracker.track("comparisonDataGeneration") {
-      var data: [ChartDataPoint] = []
+    // Add main profile data
+    data.append(contentsOf: [
+      ChartDataPoint(
+        parameter: ScoreLabels.reactivity, value: self.profile.epsilon, profileName: "Current"),
+      ChartDataPoint(
+        parameter: ScoreLabels.prioritisation, value: self.profile.precision, profileName: "Current"),
+      ChartDataPoint(
+        parameter: ScoreLabels.threshold, value: self.profile.threshold, profileName: "Current"),
+      ChartDataPoint(
+        parameter: ScoreLabels.bodySignal, value: self.profile.somaticBias, profileName: "Current")
+    ])
 
-      // Add main profile data
+    // Limit comparisons based on performance mode
+    let maxComparisons = self.performanceManager.performanceMode == .memory ? 1 : 3
+
+    // Add comparison profiles data
+    for (index, compProfile) in self.comparisonProfiles.prefix(maxComparisons).enumerated() {
+      let profileName = "Comparison \(index + 1)"
       data.append(contentsOf: [
         ChartDataPoint(
-          parameter: ScoreLabels.reactivity, value: self.profile.epsilon, profileName: "Current"),
+          parameter: ScoreLabels.reactivity, value: compProfile.epsilon, profileName: profileName),
         ChartDataPoint(
-          parameter: ScoreLabels.prioritisation, value: self.profile.precision, profileName: "Current"),
+          parameter: ScoreLabels.prioritisation, value: compProfile.precision, profileName: profileName),
         ChartDataPoint(
-          parameter: ScoreLabels.threshold, value: self.profile.threshold, profileName: "Current"),
+          parameter: ScoreLabels.threshold, value: compProfile.threshold, profileName: profileName),
         ChartDataPoint(
-          parameter: ScoreLabels.bodySignal, value: self.profile.somaticBias, profileName: "Current")
+          parameter: ScoreLabels.bodySignal, value: compProfile.somaticBias, profileName: profileName)
       ])
-
-      // Limit comparisons based on performance mode
-      let maxComparisons = self.performanceManager.performanceMode == .memory ? 1 : 3
-
-      // Add comparison profiles data
-      for (index, compProfile) in self.comparisonProfiles.prefix(maxComparisons).enumerated() {
-        let profileName = "Comparison \(index + 1)"
-        data.append(contentsOf: [
-          ChartDataPoint(
-            parameter: ScoreLabels.reactivity, value: compProfile.epsilon, profileName: profileName),
-          ChartDataPoint(
-            parameter: ScoreLabels.prioritisation, value: compProfile.precision, profileName: profileName),
-          ChartDataPoint(
-            parameter: ScoreLabels.threshold, value: compProfile.threshold, profileName: profileName),
-          ChartDataPoint(
-            parameter: ScoreLabels.bodySignal, value: compProfile.somaticBias, profileName: profileName)
-        ])
-      }
-
-      return data
     }
 
-    self.cachedComparisonData = data
     return data
   }
 
@@ -186,12 +127,6 @@ struct EnhancedProfileChart: View {
         self.chart3DView
           .tabItem {
             Label("3D View", systemImage: "cube")
-          }
-
-        // Time Series
-        self.timeSeriesView
-          .tabItem {
-            Label("Trends", systemImage: "chart.xyaxis.line")
           }
 
         // Comparison Matrix
@@ -233,9 +168,6 @@ struct EnhancedProfileChart: View {
         Toggle("Values", isOn: self.$showValuesOnBars)
           .toggleStyle(.switch)
 
-        // Allow Zooming Toggle
-        Toggle("Zoom", isOn: self.$allowZooming)
-          .toggleStyle(.switch)
       }
       .font(.caption)
 
@@ -243,10 +175,6 @@ struct EnhancedProfileChart: View {
       HStack(spacing: 20) {
         // Normalize Values Toggle
         Toggle("Normalize", isOn: self.$normalizeValues)
-          .toggleStyle(.switch)
-
-        // Show Average Profile Toggle
-        Toggle("Average", isOn: self.$showAverageProfile)
           .toggleStyle(.switch)
 
         // Show Differences Only Toggle
@@ -346,73 +274,10 @@ struct EnhancedProfileChart: View {
           .padding(.bottom, 4)
 
         Text(
-          "This visualization shows the relative strengths of each cognitive parameter. " +
-          "The higher the point, the stronger that parameter is in your profile."
+          "Each point shows a self-report score on the same display scale."
         )
         .font(.caption)
         .foregroundColor(.secondary)
-      }
-      .padding()
-    }
-  }
-
-  private var timeSeriesView: some View {
-    VStack {
-      Text("Parameter Trends Over Time")
-        .font(.headline)
-        .padding(.bottom)
-
-      Chart {
-        ForEach(self.historicalData) { point in
-          LineMark(
-            x: .value("Date", point.date, unit: .day),
-            y: .value("Score", point.epsilon)
-          )
-          .foregroundStyle(.blue)
-          .interpolationMethod(.catmullRom)
-          .lineStyle(StrokeStyle(lineWidth: 2))
-        }
-
-        ForEach(self.historicalData) { point in
-          LineMark(
-            x: .value("Date", point.date, unit: .day),
-            y: .value("Score", point.precision)
-          )
-          .foregroundStyle(.green)
-          .interpolationMethod(.catmullRom)
-          .lineStyle(StrokeStyle(lineWidth: 2))
-        }
-      }
-      .chartXAxis {
-        AxisMarks(values: .automatic(desiredCount: 7)) { value in
-          if let date = value.as(Date.self) {
-            AxisValueLabel {
-              Text(date, style: .date)
-                .font(.caption2)
-            }
-            AxisTick()
-            if self.showChartGrid {
-              AxisGridLine()
-            }
-          }
-        }
-      }
-      .chartYAxis {
-        AxisMarks(position: .leading) { _ in
-          AxisValueLabel()
-          if self.showChartGrid {
-            AxisGridLine()
-          }
-        }
-      }
-      .chartYScale(domain: 0...100)
-      .animation(chartAnimation, value: historicalData)
-      .frame(height: 300)
-      .padding()
-
-      HStack(spacing: 20) {
-        LegendItem(color: .blue, label: ScoreLabels.reactivity)
-        LegendItem(color: .green, label: ScoreLabels.prioritisation)
       }
       .padding()
     }
@@ -507,60 +372,5 @@ struct EnhancedProfileChart: View {
     return Color.applyColorScheme(to: baseColor, scheme: self.chartColorScheme)
   }
 
-  private func createStateComparisonRadar() -> StateComparisonRadar? {
-    // Create a primary psychological state from the current profile
-    let primaryState = self.createPsychologicalState(from: self.profile)
-
-    // Create comparison states from other profiles
-    let comparisonStates = self.comparisonProfiles.prefix(3).map { otherProfile in
-      self.createPsychologicalState(from: otherProfile)
-    }
-
-    return StateComparisonRadar(primary: primaryState, comparisons: comparisonStates)
-  }
-
-  private func createPsychologicalState(from profile: APGIProfile) -> PsychologicalState {
-    // Map APGIProfile to PsychologicalState parameters
-    PsychologicalState(
-      id: Int(abs(profile.epsilon.hashValue)),  // Convert to positive Int
-      name: "APGI Profile",
-      description: "Profile created from APGI parameters",
-      parameters: APGIParameters(
-        predictionError: PredictionErrorSpec(
-          accuracy: ParameterRange(
-            min: Double(100 - profile.epsilon),
-            max: Double(100 - profile.epsilon + 10),
-            unit: .percentage,
-            description: "Prediction accuracy range"
-          ),
-          context: .taskAligned,
-          description: "Prediction error based on epsilon parameter"
-        ),
-        precision: PrecisionProfile(
-          task: .veryHigh(Double(profile.precision) / 20.0),
-          distractor: .low(0.2),
-          description: "Precision level from APGI profile"
-        ),
-        threshold: ThresholdRange(
-          adjustment: Double(profile.threshold - 50) / 50.0,
-          variance: 0.1,
-          unit: .sigma,
-          stability: .normal,
-          description: "Threshold based on APGI parameter"
-        ),
-        somaticBias: BiasRange(
-          min: Double(profile.somaticBias) * 0.8,
-          max: Double(profile.somaticBias) * 1.2,
-          description: "Somatic bias from APGI profile",
-          dominance: .balanced
-        )
-      ),
-      metadata: StateMetadata(
-        duration: .medium,
-        metabolicCost: .moderate,
-        neurologicalBasis: ["cortical", "subcortical"],
-        adaptiveValue: .adaptive
-      )
-    )
-  }
+  // Self-report scores have no calibrated mapping to illustrative or model states.
 }

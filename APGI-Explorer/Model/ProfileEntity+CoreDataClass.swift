@@ -25,11 +25,13 @@ public class ProfileEntity: NSManagedObject, Codable {
 
   public required convenience init(from decoder: Decoder) throws {
     guard let contextKey = CodingUserInfoKey.managedObjectContext,
-      let context = decoder.userInfo[contextKey] as? NSManagedObjectContext
+      let context = decoder.userInfo[contextKey] as? NSManagedObjectContext,
+      let entity = NSEntityDescription.entity(forEntityName: "ProfileEntity", in: context)
     else {
       throw DecodingError.missingContext
     }
-    self.init(context: context)
+    // Decoding a Keychain value must not insert or dirty a managed profile.
+    self.init(entity: entity, insertInto: nil)
     let container = try decoder.container(keyedBy: CodingKeys.self)
     self.id = try container.decode(UUID.self, forKey: .id)
     self.name = try container.decode(String.self, forKey: .name)

@@ -13,24 +13,8 @@ enum APGIProfileType: String, CaseIterable {
   var description: String {
     "An exploratory grouping of self-reported answers, not a validated personality type."
   }
-  var strengths: [String] { [] }
-  var challenges: [String] { [] }
   var strategies: [String] {
     ["Reflect on which answers fit your recent experience.",
      "Consider how your answers may change with context."]
-  }
-  var likelyStates: [PsychologicalStateMatch] { [] }
-}
-
-struct PsychologicalStateMatch {
-  let stateId: Int
-  let likelihood: Likelihood
-  let reason: String
-
-  enum Likelihood: String {
-    case veryHigh = "Very Likely"
-    case high = "Likely"
-    case moderate = "Moderate"
-    case low = "Unlikely"
   }
 }

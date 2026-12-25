@@ -9,12 +9,12 @@ final class WorkflowTests: XCTestCase {
     let server: FakeResearchServer
     let workflow: ResearchWorkflow
     let store: InMemoryPendingEventStore
-    let progress: InMemoryProgressStore
+    let progress: ResearchProgressStoring
     let clock: Clock
   }
 
   private func make(enabled: Bool = true, server: FakeResearchServer? = nil, store: InMemoryPendingEventStore = InMemoryPendingEventStore(),
-                    progress: InMemoryProgressStore = InMemoryProgressStore(), clock: Clock = Clock()) throws -> Harness {
+                    progress: ResearchProgressStoring = InMemoryProgressStore(), clock: Clock = Clock()) throws -> Harness {
     let server = try server ?? FakeResearchServer()
     let account = ResearchAccountClient(transport: server)
     let credentials = ResearchCredentialManager(store: InMemoryCredentialStore(), refresher: APIResearchTokenRefresher(account: account))
@@ -37,6 +37,20 @@ final class WorkflowTests: XCTestCase {
       try await harness.workflow.show(itemID: item)
       try await harness.workflow.answer(itemID: item, value: 1 + item % 4)
     }
+  }
+
+  func testFailedProgressSaveDoesNotPublishEnrollment() async throws {
+    struct FailingStore: ResearchProgressStoring {
+      func load() throws -> ResearchProgress? { nil }
+      func save(_ progress: ResearchProgress) throws { throw CocoaError(.fileWriteNoPermission) }
+      func clear() throws {}
+    }
+    let harness = try make(progress: FailingStore())
+    do { try await enrolled(harness); XCTFail("An unsaved enrollment must fail") } catch {
+      XCTAssertEqual((error as? CocoaError)?.code, .fileWriteNoPermission)
+    }
+    let isEnrolled = await harness.workflow.isEnrolled
+    XCTAssertFalse(isEnrolled)
   }
 
   func testDisabledBuildTouchesNothing() async throws {
@@ -63,6 +77,27 @@ final class WorkflowTests: XCTestCase {
     let closed = try make()
     closed.server.researchEnabled = false
     do { _ = try await closed.workflow.prepare(); XCTFail("Unexpected result in \(#function)") } catch { guard case .unavailable? = error as? ResearchContractError else { return XCTFail("Unexpected result in \(#function)") } }
+  }
+
+  func testSignOutHidesAnswersAndResumeRechecksConsent() async throws {
+    let harness = try make()
+    try await enrolled(harness)
+    try await answerAll(harness, items: 1...2)
+    try await harness.workflow.signOut()
+    let answers = await harness.workflow.answers
+    XCTAssertTrue(answers.isEmpty)
+    let client = ExplorerResearchClient(transport: harness.server)
+    try await client.revokeConsent(participantID: "participant-1", purpose: "research_participation", token: "test")
+    try await harness.workflow.signIn(username: "u", password: "p")
+    do {
+      try await harness.workflow.enroll(accepted: required)
+      XCTFail("Revoked consent must block resume")
+    } catch {
+      XCTAssertEqual(error as? ResearchContractError, .requiredConsentMissing("research_participation"))
+    }
+    let resumed = await harness.workflow.isEnrolled
+    XCTAssertFalse(resumed)
+    XCTAssertNotNil(try harness.progress.load(), "A failed resume must not discard existing progress")
   }
 
   func testEnrolmentNeedsRequiredConsentsAndResumes() async throws {

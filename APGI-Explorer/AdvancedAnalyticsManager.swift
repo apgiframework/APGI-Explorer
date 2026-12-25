@@ -2,71 +2,26 @@ import Charts
 import Combine
 import SwiftUI
 
-// MARK: - Supporting Data Structures
-
-struct PredictionData {
-  let predictedValue: Double
-  let confidence: Double
-  let factors: [String]
-}
-
 // MARK: - Advanced Analytics System
 
-/// Provides trend analysis and predictive insights for APGI profiles
+/// Descriptive comparisons of locally supplied profile summaries.
 @MainActor
 class AdvancedAnalyticsManager: ObservableObject {
   @Published var trendData: [TrendDataPoint] = []
-  @Published var predictions: [PredictionResult] = []
   @Published var insights: [AnalyticsInsight] = []
-  @Published var isLoading = false
-  @Published var error: Error?
-
-  private let dataStore: DataStore
-  private var cancellables = Set<AnyCancellable>()
-
-  init(dataStore: DataStore) {
-    self.dataStore = dataStore
-  }
-
-  // MARK: - Trend Analysis
 
   func analyzeTrends(for profiles: [QuizProfile]) async {
-    self.isLoading = true
-    self.error = nil
-
-    do {
-      let historicalData = try await loadHistoricalData()
-      let trendAnalysis = self.performTrendAnalysis(profiles: profiles, historical: historicalData)
-
-      await MainActor.run {
-        self.trendData = trendAnalysis.trends
-        self.insights = trendAnalysis.insights
-        self.predictions = self.generatePredictions(from: trendAnalysis.trends)
-        self.isLoading = false
-      }
-    } catch {
-      await MainActor.run {
-        self.error = error
-        self.isLoading = false
-      }
-    }
+    let ordered = profiles.sorted { $0.dateCreated < $1.dateCreated }
+    let result = performTrendAnalysis(profiles: ordered)
+    trendData = result.trends
+    insights = result.insights
   }
 
-  private func loadHistoricalData() async throws -> [HistoricalProfileData] {
-    // For now, return empty historical data to avoid Sendable issues
-    // In a real implementation, you would store historical data
-    // in a Sendable format
-    []
-  }
-
-  private func performTrendAnalysis(
-    profiles: [QuizProfile],
-    historical: [HistoricalProfileData]
-  ) -> TrendAnalysisResult {
+  private func performTrendAnalysis(profiles: [QuizProfile]) -> TrendAnalysisResult {
     var trends: [TrendDataPoint] = []
     var insights: [AnalyticsInsight] = []
 
-    guard !profiles.isEmpty || !historical.isEmpty else {
+    guard !profiles.isEmpty else {
       return TrendAnalysisResult(trends: [], insights: [])
     }
 
@@ -82,7 +37,7 @@ class AdvancedAnalyticsManager: ObservableObject {
     ]
 
     for (index, parameter) in parameters.enumerated() {
-      let trend = self.calculateTrend(for: parameter, in: profiles, historical: historical)
+      let trend = self.calculateTrend(for: parameter, in: profiles, name: parameterNames[index])
       trends.append(trend)
 
       // Generate insights based on trends
@@ -96,43 +51,18 @@ class AdvancedAnalyticsManager: ObservableObject {
   private func calculateTrend(
     for parameter: KeyPath<QuizProfile, Double>,
     in profiles: [QuizProfile],
-    historical: [HistoricalProfileData]
+    name: String
   ) -> TrendDataPoint {
-    let profileValues = profiles.map { $0[keyPath: parameter] }
-    let historicalValues = historical.map { data in
-      switch parameter {
-      case \.epsilon: data.epsilon
-      case \.precision: data.precision
-      case \.threshold: data.threshold
-      case \.somaticBias: data.somaticBias
-      default: 0.0
-      }
-    }
-    let allData = profileValues + historicalValues
-
-    // Handle empty data case
-    guard !allData.isEmpty else {
-      return TrendDataPoint(
-        parameter: String(describing: parameter).split(separator: ".").last?.description
-          ?? "Unknown",
-        currentValue: 0,
-        mean: 0,
-        standardDeviation: 0,
-        trendDirection: .stable,
-        trendStrength: 0,
-        dataPoints: []
-      )
-    }
-
-    let sortedData = allData.sorted()
-    let mean = sortedData.reduce(0, +) / Double(sortedData.count)
-    let variance =
-      sortedData.map { pow($0 - mean, 2) }.reduce(0, +) / Double(max(1, sortedData.count))
+    let allData = profiles.map { $0[keyPath: parameter] }
+    let count = Double(allData.count)
+    let mean = allData.reduce(0, +) / count
+    let variance = allData.reduce(0.0) { $0 + pow($1 - mean, 2) } / count
     let standardDeviation = sqrt(variance)
 
     // Calculate trend direction
-    let recentData = Array(allData.suffix(min(10, allData.count)))
-    let olderData = Array(allData.prefix(min(10, allData.count)))
+    let window = min(10, max(1, allData.count / 2))
+    let recentData = allData.suffix(window)
+    let olderData = allData.prefix(window)
     let recentMean = recentData.reduce(0.0, +) / Double(max(1, recentData.count))
     let olderMean = olderData.reduce(0.0, +) / Double(max(1, olderData.count))
 
@@ -151,7 +81,7 @@ class AdvancedAnalyticsManager: ObservableObject {
     }
 
     return TrendDataPoint(
-      parameter: String(describing: parameter).split(separator: ".").last?.description ?? "Unknown",
+      parameter: name,
       currentValue: profiles.last?[keyPath: parameter] ?? 0,
       mean: mean,
       standardDeviation: standardDeviation,
@@ -169,37 +99,17 @@ class AdvancedAnalyticsManager: ObservableObject {
     if trend.trendStrength > 0.2 {
       insightType = .significantChange
       severity = .high
-
-      switch trend.trendDirection {
-      case .increasing:
-        message =
-          "Your \(parameterName) has been significantly increasing over time. "
-          + "This may indicate a shift in your psychological patterns."
-      case .decreasing:
-        message =
-          "Your \(parameterName) has been significantly decreasing over time. "
-          + "This suggests positive development in this area."
-      case .stable:
-        message =
-          "Your \(parameterName) has remained stable, indicating consistent psychological patterns."
-      }
     } else if trend.trendStrength > 0.1 {
       insightType = .moderateChange
       severity = .medium
-
-      switch trend.trendDirection {
-      case .increasing:
-        message =
-          "Your \(parameterName) shows moderate increase. Monitor this trend in future assessments."
-      case .decreasing:
-        message = "Your \(parameterName) shows moderate decrease, suggesting gradual improvement."
-      case .stable:
-        message = "Your \(parameterName) remains relatively stable with minor fluctuations."
-      }
     } else {
       insightType = .minimalChange
       severity = .low
-      message = "Your \(parameterName) shows minimal change, indicating consistent patterns."
+    }
+    if trend.dataPoints.count < 2 {
+      message = "Save another profile to compare values for \(parameterName)."
+    } else {
+      message = "\(parameterName) • \(trend.trendDirection.displayName) across these saved answers."
     }
 
     return AnalyticsInsight(
@@ -211,11 +121,6 @@ class AdvancedAnalyticsManager: ObservableObject {
       timestamp: Date(),
       trendData: trend
     )
-  }
-
-  private func generatePredictions(from trends: [TrendDataPoint]) -> [PredictionResult] {
-    // No validated forecasting model exists for these local descriptive summaries.
-    []
   }
 
 }
@@ -315,40 +220,6 @@ enum InsightSeverity {
   }
 }
 
-struct PredictionResult: Identifiable {
-  let id = UUID()
-  let parameter: String
-  let currentValue: Double
-  let predictedValue: Double
-  let confidence: Double
-  let timeframe: String
-  let factors: [String]
-
-  var changePercentage: Double {
-    guard self.currentValue != 0 else { return 0 }
-    return ((self.predictedValue - self.currentValue) / self.currentValue) * 100
-  }
-
-  var changeDirection: TrendDirection {
-    if self.changePercentage > 5 {
-      .increasing
-    } else if self.changePercentage < -5 {
-      .decreasing
-    } else {
-      .stable
-    }
-  }
-}
-
-struct HistoricalProfileData {
-  let id: UUID
-  let dateCreated: Date
-  let epsilon: Double
-  let precision: Double
-  let threshold: Double
-  let somaticBias: Double
-}
-
 struct TrendAnalysisResult {
   let trends: [TrendDataPoint]
   let insights: [AnalyticsInsight]
@@ -357,17 +228,11 @@ struct TrendAnalysisResult {
 // MARK: - Advanced Analytics View
 
 struct AdvancedAnalyticsView: View {
-  @StateObject private var analyticsManager: AdvancedAnalyticsManager
+  @StateObject private var analyticsManager = AdvancedAnalyticsManager()
   @EnvironmentObject private var profileManager: ProfileManager
 
   @State private var selectedTimeframe: Timeframe = .all
   @State private var selectedParameter: String?
-
-  init(profileManager _: ProfileManager) {
-    let dataStore = FileSystemDataStore(errorRecoveryManager: ErrorRecoveryManager())
-    self._analyticsManager = StateObject(
-      wrappedValue: AdvancedAnalyticsManager(dataStore: dataStore))
-  }
 
   var body: some View {
     NavigationView {
@@ -378,9 +243,6 @@ struct AdvancedAnalyticsView: View {
 
           // Trend Overview
           self.trendOverviewSection
-
-          // Predictions Section
-          self.predictionsSection
 
           // Insights Section
           self.insightsSection
@@ -416,32 +278,12 @@ struct AdvancedAnalyticsView: View {
       Text("Trend Overview")
         .font(.headline)
 
-      if self.analyticsManager.isLoading {
-        ProgressView("Analyzing trends...")
-      } else if let error = analyticsManager.error {
-        Text("Error: \(error.localizedDescription)")
-          .foregroundColor(.red)
-      } else {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 2), spacing: 16) {
-          ForEach(self.analyticsManager.trendData) { trend in
-            TrendCard(trend: trend)
-              .onTapGesture {
-                self.selectedParameter = trend.parameter
-              }
-          }
-        }
-      }
-    }
-  }
-
-  private var predictionsSection: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      Text("Predictions")
-        .font(.headline)
-
-      if !self.analyticsManager.predictions.isEmpty {
-        ForEach(self.analyticsManager.predictions) { prediction in
-          PredictionCard(prediction: prediction)
+      LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 2), spacing: 16) {
+        ForEach(self.analyticsManager.trendData) { trend in
+          TrendCard(trend: trend)
+            .onTapGesture {
+              self.selectedParameter = trend.parameter
+            }
         }
       }
     }
@@ -484,7 +326,9 @@ struct AdvancedAnalyticsView: View {
 
   private func loadAnalytics() {
     Task {
-      await self.analyticsManager.analyzeTrends(for: self.profileManager.profiles)
+      let profiles = self.profileManager.profiles
+      let start = selectedTimeframe.startDate
+      await self.analyticsManager.analyzeTrends(for: profiles.filter { $0.dateCreated >= start })
     }
   }
 }
@@ -515,47 +359,8 @@ struct TrendCard: View {
           .foregroundColor(self.trend.trendDirection.color)
       }
 
-      ProgressView(value: self.trend.trendStrength, total: 1.0)
+      ProgressView(value: min(1, max(0, self.trend.trendStrength)), total: 1.0)
         .progressViewStyle(LinearProgressViewStyle(tint: self.trend.trendDirection.color))
-    }
-    .padding()
-    .background(Color.clear)
-    .cornerRadius(8)
-    .shadow(color: .black.opacity(0.1), radius: 4, x: 0, y: 2)
-  }
-}
-
-struct PredictionCard: View {
-  let prediction: PredictionResult
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text(self.prediction.parameter)
-        .font(.subheadline)
-        .fontWeight(.semibold)
-
-      HStack {
-        Text("Current:")
-        Text(String(format: "%.1f", self.prediction.currentValue))
-        Spacer()
-        Text("Predicted:")
-        Text(String(format: "%.1f", self.prediction.predictedValue))
-      }
-      .font(.caption)
-
-      HStack {
-        Text("Confidence:")
-        Text(String(format: "%.0f%%", self.prediction.confidence * 100))
-          .foregroundColor(self.prediction.confidence > 0.7 ? .green : .orange)
-        Spacer()
-        Text("\(self.prediction.timeframe)")
-          .font(.caption)
-          .foregroundColor(.secondary)
-      }
-
-      Text("Change: \(String(format: "%.1f%%", self.prediction.changePercentage))")
-        .font(.caption)
-        .foregroundColor(self.prediction.changeDirection.color)
     }
     .padding()
     .background(Color.clear)
@@ -636,6 +441,17 @@ enum Timeframe: CaseIterable, Identifiable {
   case quarter
   case year
   case all
+
+  var startDate: Date {
+    let now = Date()
+    switch self {
+    case .week: return Calendar.current.date(byAdding: .day, value: -7, to: now) ?? .distantPast
+    case .month: return Calendar.current.date(byAdding: .month, value: -1, to: now) ?? .distantPast
+    case .quarter: return Calendar.current.date(byAdding: .month, value: -3, to: now) ?? .distantPast
+    case .year: return Calendar.current.date(byAdding: .year, value: -1, to: now) ?? .distantPast
+    case .all: return .distantPast
+    }
+  }
 
   var id: String {
     switch self {

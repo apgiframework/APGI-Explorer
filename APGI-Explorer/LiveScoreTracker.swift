@@ -7,17 +7,16 @@ import SwiftUI
 struct TrackedParameter {
   let key: String
   let label: String
-  let description: String
 }
 
 struct LiveScoreTracker: View {
   @ObservedObject var quizModel: QuizModel
 
   private let trackedParameters: [TrackedParameter] = [
-    TrackedParameter(key: "epsilon", label: ScoreLabels.reactivity, description: ScoreLabels.reactivity),
-    TrackedParameter(key: "precision", label: ScoreLabels.prioritisation, description: ScoreLabels.prioritisation),
-    TrackedParameter(key: "threshold", label: ScoreLabels.threshold, description: ScoreLabels.threshold),
-    TrackedParameter(key: "somatic", label: ScoreLabels.bodySignal, description: ScoreLabels.bodySignal)
+    TrackedParameter(key: "epsilon", label: ScoreLabels.reactivity),
+    TrackedParameter(key: "precision", label: ScoreLabels.prioritisation),
+    TrackedParameter(key: "threshold", label: ScoreLabels.threshold),
+    TrackedParameter(key: "somatic", label: ScoreLabels.bodySignal)
   ]
 
   var body: some View {
@@ -31,8 +30,7 @@ struct LiveScoreTracker: View {
         ForEach(self.trackedParameters, id: \.key) { parameter in
           ConfidenceBar(
             parameter: parameter.label,
-            confidence: self.quizModel.confidenceLevel(for: parameter.key),
-            title: parameter.description
+            confidence: self.quizModel.confidenceLevel(for: parameter.key)
           )
         }
       }
@@ -51,19 +49,11 @@ struct LiveScoreTracker: View {
     .padding(.horizontal, 8)
   }
 
-  private var panelBackground: Color {
-    #if os(macOS)
-      Color(NSColor.windowBackgroundColor)
-    #else
-      Color(uiColor: .secondarySystemBackground)
-    #endif
-  }
 }
 
 struct ConfidenceBar: View {
   let parameter: String
   let confidence: Double
-  let title: String
 
   private var barColor: Color {
     switch self.parameter {
@@ -78,7 +68,7 @@ struct ConfidenceBar: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
       HStack {
-        Text("\(self.parameter) • \(self.title)")
+        Text(self.parameter)
           .font(.system(size: 10))
           .foregroundColor(.secondary)
         Spacer()
@@ -134,14 +124,6 @@ struct SmallRadarChart: View {
       let coordY = center.y + sin(angle) * radius * normalizedValue
       return CGPoint(x: coordX, y: coordY)
     }
-  }
-
-  private var panelBackground: Color {
-    #if os(macOS)
-      Color(NSColor.windowBackgroundColor)
-    #else
-      Color(uiColor: .secondarySystemBackground)
-    #endif
   }
 
   private func radarPath(in rect: CGRect) -> Path {

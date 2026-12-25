@@ -19,117 +19,118 @@ struct OnboardingStep: Identifiable {
 struct OnboardingView: View {
     @State private var currentStep = 0
     @EnvironmentObject private var appState: AppState
+    var onFinished: (() -> Void)?
 
     private static let steps: [OnboardingStep] = [
         OnboardingStep(
-            title: NSLocalizedString("onboarding_welcome_title", comment: ""),
-            subtitle: NSLocalizedString("onboarding_welcome_subtitle", comment: ""),
-            description: NSLocalizedString("onboarding_welcome_description", comment: ""),
-            imageName: "brain.head.profile",
-            imageType: .system,
+            title: "Welcome to APGI Explorer",
+            subtitle: "Reflect on your recent experiences",
+            description: "This exploratory questionnaire summarizes what you report. It cannot diagnose a condition or predict how you will behave.",
+            imageName: "APGILogo",
+            imageType: .asset,
             tips: [
-                NSLocalizedString("onboarding_welcome_tip1", comment: ""),
-                NSLocalizedString("onboarding_welcome_tip2", comment: ""),
-                NSLocalizedString("onboarding_welcome_tip3", comment: ""),
-                NSLocalizedString("onboarding_welcome_tip4", comment: "")
+                "Answer 35 questions",
+                "Read your response summaries",
+                "Browse educational examples",
+                "Compare saved profiles"
             ],
             highlightColor: .blue
         ),
         OnboardingStep(
-            title: NSLocalizedString("onboarding_assessment_title", comment: ""),
-            subtitle: NSLocalizedString("onboarding_assessment_subtitle", comment: ""),
-            description: NSLocalizedString("onboarding_assessment_description", comment: ""),
+            title: "Taking the quiz",
+            subtitle: "Choose one answer per question",
+            description: "Pick the option that best describes your experience. There are no right answers.",
             imageName: "doc.text.magnifyingglass",
             imageType: .system,
             tips: [
-                NSLocalizedString("onboarding_assessment_tip1", comment: ""),
-                NSLocalizedString("onboarding_assessment_tip2", comment: ""),
-                NSLocalizedString("onboarding_assessment_tip3", comment: ""),
-                NSLocalizedString("onboarding_assessment_tip4", comment: "")
+                "Select an answer to enable Next",
+                "Use Previous to review an answer",
+                "Pause and resume on this device",
+                "Answer all 35 questions to see your results"
             ],
             highlightColor: .teal
         ),
         OnboardingStep(
-            title: NSLocalizedString("onboarding_framework_title", comment: ""),
-            subtitle: NSLocalizedString("onboarding_framework_subtitle", comment: ""),
-            description: NSLocalizedString("onboarding_framework_description", comment: ""),
+            title: "What the quiz covers",
+            subtitle: "Four response groups",
+            description: "Each group summarizes a different part of your self-report.",
             imageName: "atom",
             imageType: .system,
             tips: [
-                NSLocalizedString("onboarding_framework_tip1", comment: ""),
-                NSLocalizedString("onboarding_framework_tip2", comment: ""),
-                NSLocalizedString("onboarding_framework_tip3", comment: ""),
-                NSLocalizedString("onboarding_framework_tip4", comment: "")
+                ScoreLabels.reactivity,
+                ScoreLabels.prioritisation,
+                ScoreLabels.threshold,
+                ScoreLabels.bodySignal
             ],
             highlightColor: .indigo
         ),
         OnboardingStep(
-            title: NSLocalizedString("onboarding_explorer_title", comment: ""),
-            subtitle: NSLocalizedString("onboarding_explorer_subtitle", comment: ""),
-            description: NSLocalizedString("onboarding_explorer_description", comment: ""),
+            title: "Browse states",
+            subtitle: "Explore educational examples",
+            description: "States illustrate ideas in the APGI framework. Their values do not measure your responses.",
             imageName: "square.grid.3x3",
             imageType: .system,
             tips: [
-                NSLocalizedString("onboarding_explorer_tip1", comment: ""),
-                NSLocalizedString("onboarding_explorer_tip2", comment: ""),
-                NSLocalizedString("onboarding_explorer_tip3", comment: ""),
-                NSLocalizedString("onboarding_explorer_tip4", comment: "")
+                "Open States to browse examples",
+                "Select a state to read its description",
+                "Review the illustration units",
+                "Open Visualization to explore the examples"
             ],
             highlightColor: .purple
         ),
         OnboardingStep(
-            title: NSLocalizedString("onboarding_insights_title", comment: ""),
-            subtitle: NSLocalizedString("onboarding_insights_subtitle", comment: ""),
-            description: NSLocalizedString("onboarding_insights_description", comment: ""),
+            title: "Reading your results",
+            subtitle: "Reflect on your choices",
+            description: "Your profile summarizes your answers. Its numbers do not rank you against other people.",
             imageName: "chart.bar.fill",
             imageType: .system,
             tips: [
-                NSLocalizedString("onboarding_insights_tip1", comment: ""),
-                NSLocalizedString("onboarding_insights_tip2", comment: ""),
-                NSLocalizedString("onboarding_insights_tip3", comment: ""),
-                NSLocalizedString("onboarding_insights_tip4", comment: "")
+                "Review the chart in Overview",
+                "Read the extra groups in Details",
+                "Use Reflection to consider your answers",
+                "Save a named profile if you want to compare it later"
             ],
             highlightColor: .orange
         ),
         OnboardingStep(
-            title: NSLocalizedString("onboarding_track_title", comment: ""),
-            subtitle: NSLocalizedString("onboarding_track_subtitle", comment: ""),
-            description: NSLocalizedString("onboarding_track_description", comment: ""),
+            title: "Compare saved profiles",
+            subtitle: "Review two sets of answers",
+            description: "The Compare tab shows differences between saved profiles. Differences alone do not establish a change in your health.",
             imageName: "chart.line.uptrend.xyaxis",
             imageType: .system,
             tips: [
-                NSLocalizedString("onboarding_track_tip1", comment: ""),
-                NSLocalizedString("onboarding_track_tip2", comment: ""),
-                NSLocalizedString("onboarding_track_tip3", comment: ""),
-                NSLocalizedString("onboarding_track_tip4", comment: "")
+                "Save two profiles to compare",
+                "Select a profile in each menu",
+                "Choose a chart or table",
+                "Review the values side by side"
             ],
             highlightColor: .green
         ),
         OnboardingStep(
-            title: NSLocalizedString("onboarding_strategies_title", comment: ""),
-            subtitle: NSLocalizedString("onboarding_strategies_subtitle", comment: ""),
-            description: NSLocalizedString("onboarding_strategies_description", comment: ""),
+            title: "Your data",
+            subtitle: "Personal sessions stay on this device",
+            description: "The app stores answers, edits and response times locally. Research participation is disabled.",
             imageName: "sparkles",
             imageType: .system,
             tips: [
-                NSLocalizedString("onboarding_strategies_tip1", comment: ""),
-                NSLocalizedString("onboarding_strategies_tip2", comment: ""),
-                NSLocalizedString("onboarding_strategies_tip3", comment: ""),
-                NSLocalizedString("onboarding_strategies_tip4", comment: "")
+                "Read the policy in Settings",
+                "Choose whether to keep local crash reports",
+                "Delete local questionnaire data in Privacy",
+                "Manage exported copies separately"
             ],
             highlightColor: .pink
         ),
         OnboardingStep(
-            title: NSLocalizedString("onboarding_ready_title", comment: ""),
-            subtitle: NSLocalizedString("onboarding_ready_subtitle", comment: ""),
-            description: NSLocalizedString("onboarding_ready_description", comment: ""),
+            title: "Ready to begin",
+            subtitle: "Open the Quiz tab",
+            description: "Choose a comfortable time to answer. You can pause if you need a break.",
             imageName: "checkmark.seal.fill",
             imageType: .system,
             tips: [
-                NSLocalizedString("onboarding_ready_tip1", comment: ""),
-                NSLocalizedString("onboarding_ready_tip2", comment: ""),
-                NSLocalizedString("onboarding_ready_tip3", comment: ""),
-                NSLocalizedString("onboarding_ready_tip4", comment: "")
+                "Think about recent experiences",
+                "Choose the closest answer",
+                "Review your answers at your own pace",
+                "Select See Results after the last question"
             ],
             highlightColor: .blue
         )
@@ -145,11 +146,11 @@ struct OnboardingView: View {
     }
 
     private var mainContent: some View {
-        ZStack {
-            ForEach(Array(OnboardingView.steps.enumerated()), id: \.offset) { index, step in
-                self.stepView(for: step, at: index)
-            }
+        ScrollView {
+            self.stepView(for: Self.steps[currentStep], at: currentStep)
+                .frame(maxWidth: .infinity)
         }
+        .id(currentStep)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -157,16 +158,13 @@ struct OnboardingView: View {
         OnboardingStepView(step: step, isLastStep: index == OnboardingView.steps.count - 1) {
             if index == OnboardingView.steps.count - 1 {
                 self.appState.completeOnboarding()
+                self.onFinished?()
             } else {
                 withAnimation(.easeInOut(duration: 0.3)) {
-                    self.currentStep += 1
+                    self.currentStep = index + 1
                 }
             }
         }
-        .opacity(index == self.currentStep ? 1 : 0)
-        .scaleEffect(index == self.currentStep ? 1 : 0.95)
-        .animation(.easeInOut(duration: 0.25), value: self.currentStep)
-        .id("step-\(index)")
     }
 
     private var bottomIndicator: some View {
@@ -190,12 +188,8 @@ struct OnboardingView: View {
                         self.currentStep = index
                     }
                 },
-                accessibilityLabel: String(
-                    format: NSLocalizedString("onboarding_go_to_step", comment: ""), index + 1
-                ),
-                accessibilityHint: index == self.currentStep
-                    ? NSLocalizedString("onboarding_current_step", comment: "")
-                    : String(format: NSLocalizedString("onboarding_navigate_to_step", comment: ""), index + 1)
+                accessibilityLabel: "Step \(index + 1) of \(Self.steps.count)",
+                accessibilityHint: index == self.currentStep ? "Current step" : "Go to step \(index + 1)"
             )
     }
 }
@@ -204,7 +198,6 @@ struct OnboardingStepView: View {
     let step: OnboardingStep
     let isLastStep: Bool
     let action: () -> Void
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(spacing: 20) {
@@ -266,37 +259,14 @@ struct OnboardingStepView: View {
 
             // Buttons
             HStack(spacing: 16) {
-                // Close button (only on last step)
-                if self.isLastStep {
-                    Button(
-                        action: {
-                            self.dismiss()
-                        },
-                        label: {
-                            Text(NSLocalizedString("onboarding_close", comment: ""))
-                                .font(.headline)
-                                .foregroundColor(self.step.highlightColor)
-                                .frame(maxWidth: 120)
-                                .padding()
-                                .background(Color.clear)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 10)
-                                        .stroke(self.step.highlightColor, lineWidth: 2)
-                                )
-                                .cornerRadius(10)
-                        }
-                    )
-                    .buttonStyle(PlainButtonStyle())
-                }
-
                 // Continue/Get Started Button
                 Button(
                     action: self.action,
                     label: {
                         Text(
                             self.isLastStep
-                                ? NSLocalizedString("onboarding_get_started", comment: "")
-                                : NSLocalizedString("onboarding_continue", comment: "")
+                                ? "Get Started"
+                                : "Continue"
                         )
                         .font(.headline)
                         .foregroundColor(.white)
@@ -318,8 +288,6 @@ struct OnboardingStepView: View {
 struct OnboardingView_Previews: PreviewProvider {
     static var previews: some View {
         let appState = AppState.shared
-        // Reset for preview
-        appState.hasCompletedOnboarding = false
 
         return Group {
             OnboardingView()

@@ -14,7 +14,7 @@ struct StateParameterSummary: Identifiable {
 
     return [
       StateParameterSummary(
-        id: "Illustrative reactivity",
+        id: "Illustrative input (\(prediction.context.description))",
         value: "\(range(prediction.accuracy.min, prediction.accuracy.max))\(unit(prediction.accuracy.unit)) · \(prediction.context.description)",
         detail: prediction.description
       ),
@@ -57,7 +57,7 @@ struct StateParameterSummary: Identifiable {
 
   private static func precisionLevel(_ level: PrecisionProfile.PrecisionLevel) -> String {
     if case .baseline = level { return level.description }
-    return "\(level.description) (\(number(level.value))σ)"
+    return "\(level.description) (\(number(level.value)) illustration units)"
   }
 }
 
@@ -71,7 +71,7 @@ struct StateDetailView: View {
           Text(state.name)
             .font(.largeTitle.weight(.semibold))
             .foregroundStyle(.primary)
-          Text(state.description)
+          Text(state.displayDescription)
             .font(.title3)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -80,14 +80,14 @@ struct StateDetailView: View {
         VStack(alignment: .leading, spacing: 8) {
           Text("Illustrative reference")
             .font(.headline)
-          Text("These values describe an example, not your questionnaire results or a diagnosis.")
+          Text(ScientificProvenance.illustrationNotice)
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         }
 
         VStack(alignment: .leading, spacing: 0) {
-          Text("APGI Parameters")
+          Text("Illustration coordinates")
             .font(.headline)
             .padding(.bottom, 16)
 

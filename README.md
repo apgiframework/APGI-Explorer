@@ -36,9 +36,9 @@ A macOS self-report questionnaire app that helps users reflect on how they descr
 
 - **App Name**: APGI-Explorer
 - **Bundle Identifier**: `com.lesoto.APGI-Explorer`
-- **Platform**: macOS (SwiftUI). The app target currently requires **macOS 27.0** and a compatible Xcode SDK.
+- **Platform**: The shared SwiftUI app target supports macOS 27.0, iOS 27.0 and the iOS simulator. Distribution verification is pending.
 - **Architecture**: Built with Xcode's standard architectures. A verified universal (arm64 + x86_64) distribution build has not been produced by CI.
-- **Version Status**: Version 1.0, an **exploratory personal release**. Research mode and all paid products are disabled in this build.
+- **Version Status**: Version 1.2 (build 2), an **exploratory personal release**. Research mode and all paid products are disabled in this build.
 
 ### Core Purpose
 
@@ -53,7 +53,7 @@ APGI-Explorer implements an **exploratory self-report questionnaire**. It is not
 
 Personal mode uses the 35 bundled questions and stays local. `APGIScorer` is the local instrument scoring key. Items 7 and 9 are nominal choices and do not contribute to numeric averages. All 35 valid item responses are required for a result.
 
-The app requests public release metadata from **https://api.apgiframework.com/v1/meta** on launch and from Settings → General → APGI API → Check connection. Requests contain no questionnaire answers or participant credentials. Network and HTTP errors appear in Settings; they do not interrupt personal mode. API metadata does not enable paid products or research participation in this release.
+The app requests public release metadata from **https://api.apgiframework.com/v1/meta** on launch. Requests contain no questionnaire answers or participant credentials. Network and HTTP errors do not interrupt personal mode. API metadata does not enable paid products or research participation in this release; no API status or manual connection-check control is shown in Settings.
 
 - Website: https://apgiframework.com
 - API: https://api.apgiframework.com
@@ -123,7 +123,7 @@ The earlier personality-style names, strengths, challenges and per-grouping colo
 - **ResearchExportManager**: Export system listing 13 formats (see section 6 for which are implemented)
 - **AdvancedAnalyticsManager**: Local analytics helpers; the earlier unvalidated forecasts were removed
 - **AccessibilityManager**: Accessibility support and monitoring
-- **ScreenshotAutomation**: Screenshot generation for documentation (see `Screenshots.md`)
+- **ScreenshotAutomation**: Debug-only macOS prototype (see `Screenshots.md`)
 - **ContextualHelpManager**: In-app contextual help
 - **PerformanceManager**: Performance monitoring
 - **SecurityManager**: Keychain-backed storage of small secrets and values; it does not add an encryption layer to Core Data
@@ -166,7 +166,7 @@ APGI-Explorer/                      # repository root
 │   │   │                           #   LocalizationManager, NotificationManager, ResearchExportManager,
 │   │   │                           #   APGIAPIClient, ExplorerAPIStatus
 │   │   └── Research/               # Core Data outbox store, Keychain stores, research model and views
-│   ├── SettingsViews/              # General, Appearance, Charts, DataPrivacy, Advanced settings
+│   ├── SettingsViews/              # General, Appearance, Charts and Privacy settings
 │   ├── APGIExplorer.xcdatamodeld/  # Core Data model (two versions)
 │   ├── Assets.xcassets/
 │   ├── Info.plist, PrivacyInfo.xcprivacy, APGI-Explorer.entitlements
@@ -204,18 +204,16 @@ The app uses a TabView with 5 main sections:
 - **ResultsView**: Profile results with descriptive summaries and a radar chart (see the image above)
 - **EnhancedProfileChart**: Radar charts with customization options
 - **OnboardingView**: Interactive tutorial with transitions
-- **ScreenshotAutomation**: Screenshot generation for documentation
 
 ### UI/UX Enhancements
 
-- **Responsive Window Management**: Windows have minimum size constraints (main 1000×700, state explorer 1200×800, comparison 1000×700, settings 600×500)
+- **Responsive Window Management**: Default sizes are 1000×700 for the main and comparison windows and 1200×800 for the state explorer. Settings has a 720×560 minimum.
 - **Smooth Animations**: Transitions with opacity and scale effects
 - **Theme System**: Theme switching with animations and debouncing
 - **Visual Polish**: Reduced artifacts during theme transitions
 - **Performance**: Rendering tuned for interactions; no response-time figure is verified by CI
 - **Advanced Accessibility**: VoiceOver labels, Dynamic Type and keyboard navigation in the main views
 - **Contextual Help**: In-app help with contextual guidance
-- **Screenshot Automation**: Documentation and testing screenshots
 - **Adaptive Layout System**: Responsive layout for various window sizes
 - **Loading Overlays**: Loading states and transitions
 
@@ -236,7 +234,7 @@ The app uses a TabView with 5 main sections:
 
 - **Menu Bar Integration**: Quick access to key features and settings
 - **Window Management**: Multiple windows with cascade, tile, and side-by-side arrangements
-- **Keyboard Navigation**: Menu shortcuts including ⌘1, ⌘2 (tab switching), ⌘, (Settings), ⌘N, ⇧⌘N, ⇧⌘I, ⌘E, ⌥⌘E, ⇧⌘B and ⌘D
+- **Keyboard Navigation**: On macOS, ⌘1 opens State Explorer and ⌘2 opens Profile Comparison. Use ⇧⌘I to import, ⌘E to export, ⇧⌘B to back up, and ⌘D to duplicate the active profile.
 - **File Integration**: Import and export through user-selected files (the app is sandboxed and no longer has blanket Downloads or Pictures access)
 - **System Notifications**: Native notification support; permission is requested only from Settings, never at launch
 
@@ -270,7 +268,7 @@ Answer values, changes, sequence numbers and monotonic latencies are stored in l
 - **JSON**: Profile data with metadata
 - **CSV**: Tabular data for spreadsheet analysis
 - **PDF**: Formatted report (real PDF output)
-- **PNG**: Chart exports for sharing
+- **PNG**: Chart exports for sharing on macOS
 - **Research Formats**: R (written as a `.R` script, not a binary `.RData`) and Excel (`.xlsx`) are written. **SPSS (`.sav`) and Stata (`.dta`) writers are not implemented**; they reject export and are not selectable.
 - **Academic Formats**: APA and MLA formatted reports
 - **Bibliography Formats**: BibTeX and EndNote citation formats
@@ -280,7 +278,7 @@ Answer values, changes, sequence numbers and monotonic latencies are stored in l
 
 ### Backup System
 
-- **Backups**: Configurable frequency: daily, weekly, monthly, never or manual
+- **Backups**: On macOS, run a backup manually or schedule daily, weekly or monthly backups while the app is open.
 - **Retention Policies**: A retention-period validator exists, but no retention setting is exposed in the interface yet
 - **Import/Export**: Settings backup and restore
 - **Data Privacy**: All data stored locally. There is no separate app-level encryption layer; at-rest protection relies on the macOS sandbox and FileVault.
@@ -291,26 +289,14 @@ Answer values, changes, sequence numbers and monotonic latencies are stored in l
 
 ### Settings Categories
 
-The app includes five settings categories on iPhone and six on macOS:
+The iPhone app has four settings categories. macOS adds two more.
 
-1. **General**: Tooltips, animation speed, API connection check, research entry (shown only when research is enabled)
-2. **Appearance**: Theme and font size
-3. **Charts**: Chart style, grid, animation and colors
-4. **Privacy**: Local crash reports and deletion of local questionnaire data
-5. **Export & Backup** (macOS): Manual and scheduled backups and backup import
-6. **Notifications**: Profile updates, system alerts and notification permission
-
-### Settings Features
-
-- **Real-time Configuration**: Settings changes apply without restart
-- **Data deletion**: Delete local questionnaire data from Privacy
-- **Import/Export Settings**: Backup and share configuration profiles
-- **Validation Manager**: Automatic settings validation and error correction
-- **Cloud Sync Settings**: **Not implemented** (there is no cloud sync)
-- **Accessibility Settings**: Accessibility customization options
-- **Debug Menu**: Debugging options and experimental features
-- **Performance Monitoring**: Performance tracking and optimization
-- **Error Reporting**: Error handling and user feedback
+1. **General** offers the API connection check and, on macOS, tooltips. Research stays hidden in this build.
+2. **Appearance** sets the theme and font size.
+3. **Charts** remembers the comparison mode and controls the radar grid in Compare and Results.
+4. **Privacy** controls local crash reports and questionnaire data deletion. On macOS it also offers personal data export.
+5. **Export & Backup** on macOS handles manual and scheduled backups and backup import.
+6. **Notifications** on macOS controls notification permission and automatic backup failure alerts.
 
 ---
 
@@ -319,14 +305,14 @@ The app includes five settings categories on iPhone and six on macOS:
 ### Data Collection Principles
 
 - **Local Storage**: Assessment data is stored locally on the device with Core Data. Personal answers are never included in network requests.
-- **Optional Analytics**: Usage analytics are **off by default** and opt-in. The analytics service records to the local log; no analytics are sent over the network. The privacy manifest declares optional product-interaction data for analytics.
+- **Usage analytics** are disabled in this release. The local event logger accepts only fixed event names and sends nothing over the network.
 - **No Personal Data**: No personal information is collected without explicit consent. Research enrollment, which would collect pseudonymous answers, is disabled in this build.
 - **Data Minimization**: Only data needed for app functionality is kept
 
 ### Privacy Features
 
 - **Encryption**: There is no separate encryption layer over stored profiles; protection comes from the macOS sandbox and FileVault. Small secrets use the Keychain (device-local, `ThisDeviceOnly` for research credentials).
-- **Granular Permissions**: Separate controls for analytics consent, crash-reporting consent and notifications
+- **Granular Permissions**: Separate controls for local exception reports and notifications
 - **Data Export**: Export in standard formats (JSON, CSV, PDF)
 - **Data Deletion**: Settings deletes saved profiles, questionnaire sessions, app-created backups, secure data and crash reports. Exported files and app settings remain.
 - **Privacy Controls**: Consent toggles and local questionnaire deletion in Settings → Privacy; data retention periods are not yet configurable
@@ -413,7 +399,7 @@ App Store publication, product delisting, branch protection, and retiring the fo
 - **SwiftLint**: Configuration in `.swiftlint.yml`
 - **Fastlane**: `fastlane/Fastfile`
 - **GitHub Actions**: `ci.yml`, `swift.yml`, `nightly.yml`, `release.yml`
-- **Screenshot Automation**: Documentation screenshots (see `Screenshots.md`)
+- **Screenshot Automation**: Debug-only prototype (see `Screenshots.md`)
 
 ### Build Configuration
 
@@ -474,13 +460,13 @@ let data = try exportManager.exportProfile(profileExport, format: .csv)
 | SPSS | .sav | Statistical analysis | Variable labels | Not implemented (rejects export) |
 | Stata | .dta | Econometric analysis | Panel data | Not implemented (rejects export) |
 | R Script | .R | Statistical computing | R data frame source with descriptions | Implemented as source text |
-| Excel | .xlsx | Business analysis | Worksheets | Implemented |
+| Excel | .xlsx | Business analysis | Single worksheet | macOS only |
 | APA Report | .pdf | Academic papers | APA-style layout | Implemented |
 | MLA Report | .pdf | Academic papers | MLA-style layout | Implemented |
 | BibTeX | .bib | Academic writing | Bibliography management | Implemented |
 | EndNote | .enw | Research management | Citation software | Implemented |
 | XML | .xml | Data exchange | Structured, escaped | Implemented |
-| PNG | .png | Visual sharing | Chart image | Implemented |
+| PNG | .png | Visual sharing | Chart image | macOS only |
 
 ---
 
@@ -489,7 +475,7 @@ let data = try exportManager.exportProfile(profileExport, format: .csv)
 ### Distribution Channels
 
 - **Mac App Store**: Intended channel; metadata exists, but nothing has been published from this repository. Submission and delisting happen in App Store Connect.
-- **Direct Download**: Notarized build via `build_and_notarize.sh` (see below)
+- **Direct Download**: Pending signing and end-to-end verification of `build_and_notarize.sh` (see below)
 - **TestFlight**: Possible through App Store Connect; not configured here
 - **Custom Build**: Organizations can build from source
 
@@ -499,26 +485,13 @@ let data = try exportManager.exportProfile(profileExport, format: .csv)
 2. Declare data use in **App Store Connect > App Privacy**
 3. Comply with **App Store Review Guidelines** for health/psychological apps
 
-### Direct Distribution (Notarized)
+### Direct distribution
 
-```bash
-# Build
-xcodebuild archive -scheme APGI-Explorer -archivePath APGI-Explorer.xcarchive
-
-# Export Developer ID-signed app
-xcodebuild -exportArchive \
-  -archivePath APGI-Explorer.xcarchive \
-  -exportPath ./Export \
-  -exportOptionsPlist exportOptions.plist
-
-# Notarize
-xcrun notarytool submit Export/APGI-Explorer.app.zip \
-  --keychain-profile "AC_NOTARY_PROFILE" \
-  --wait
-
-# Staple ticket
-xcrun stapler staple Export/APGI-Explorer.app
-```
+The checked-in export options contain a placeholder team ID and a Mac App Store
+profile. Decide the signing and distribution channel before using the release
+scripts. Verify the exact candidate, including its signature, effective
+permissions, checksum and human approvals, as described in
+[the release review](docs/SSOT_RELEASE_REVIEW.md).
 
 ### Security & Privacy of Distribution
 
@@ -526,8 +499,8 @@ xcrun stapler staple Export/APGI-Explorer.app
 - **Encryption**: No app-level encryption layer; macOS sandbox and FileVault apply
 - **Keychain Integration**: Used for credentials; research credentials are device-local only
 - **Privacy Compliance**: No GDPR or CCPA certification is claimed
-- **Analytics**: Opt-in and off by default; nothing is sent over the network
-- **Open Source**: The source is public for review. The README references an MIT licence, but **no `LICENSE` file is currently in the repository**; add one before relying on it.
+- **Analytics**: Disabled in this build. The local event logger transmits no data.
+- **Open Source**: Application code is MIT licensed under `LICENSE`; pinned scientific text and records are CC BY 4.0 under `NOTICE.md`. Private answers and personal exports carry no public license.
 
 ### Update Mechanism
 
@@ -576,7 +549,7 @@ xcrun stapler staple Export/APGI-Explorer.app
 
 ### License
 
-This project is described as MIT licensed; see the note in section 13 about the missing `LICENSE` file.
+Application code is MIT licensed; see `LICENSE`. Scientific reference attribution and its separate CC BY 4.0 terms are recorded in `NOTICE.md`.
 
 ### Third-Party Licenses
 
@@ -601,7 +574,7 @@ None of the items below is started unless stated.
 
 ### Upcoming Features
 
-- **iOS Companion App**: Native iOS application for mobile assessment (an iOS entry file exists, but there is no shipping iOS target)
+- **iOS distribution**: Verify signing, installation and device behavior for the shared app target
 - **Web Dashboard**: Browser-based analytics and management
 - **Advanced Analytics**: Further analysis once a validation study supports it
 - **Multi-language Support**: Translated resources (none exist today)
@@ -646,8 +619,34 @@ None of the items below is started unless stated.
 - **apgi-api**: The REST API this client talks to (https://github.com/apgiframework/apgi-api)
 - **APGI-Research**, **APGI-Mobile**, **APGI-Cloud**: Planned names; no repositories exist for them today
 
----
+## APGI SSOT v1.2 controls
 
-### APGI Explorer - Exploratory Self-Report Questionnaire Platform
+The supplied SSOT and local apgi-lean registry snapshots are pinned under
+`contracts/ssot-v1.2`. `contracts/ssot-compliance.json` maps all 32 sections to
+Explorer's scope. This is an exploratory questionnaire, not a scientific solver
+or registered protocol. Full release compliance is **pending human review**;
+passing development checks does not close the SSOT's scientific or external gates.
+See `docs/SSOT_RELEASE_REVIEW.md` for the concrete decisions and evidence required.
 
-### Built with ❤️ using SwiftUI for the Apple ecosystem
+State illustrations carry Proposed, E0 and unresolved records in
+`contracts/illustration-register.json`. Their original units stay separate in
+comparison rows. The map shows signed editorial coordinates, not a dynamical phase
+space. No population rates, physiological calibration or predictive transition
+probabilities are inferred. Additional answer groups are labeled “Change and
+recovery responses” and “Context sensitivity responses”; higher answers do not
+mean greater stability or fit. Existing stored keys and scoring remain unchanged.
+
+New profile aggregates retain source and scoring provenance through Core Data,
+backup and export. Legacy profiles remain explicitly unknown rather than being
+assigned today's version. Export writer provenance is recorded separately.
+`docs/DATA_RETENTION.md` describes the implemented local retention/deletion policy.
+
+```sh
+python3 scripts/check_ssot_compliance.py --write  # regenerate derived views
+python3 scripts/check_ssot_compliance.py          # development conformance controls
+python3 -m unittest discover -s scripts -p 'test_*.py'
+python3 scripts/check_ssot_compliance.py --release # requires human decisions and release artifacts
+```
+
+The release workflow blocks publication when the final command fails. Neither
+`--write` nor the developer check approves a source, claim, exclusion or release.

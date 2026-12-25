@@ -5,12 +5,13 @@ import SwiftUI
 class LocalizationManager: ObservableObject {
   static let shared = LocalizationManager()
 
-  @Published var currentLanguage: SupportedLanguage = .english
+  @Published private(set) var currentLanguage: SupportedLanguage
+  private let defaults: UserDefaults
 
-  private init() {
-    self.loadSavedLanguage()
-    // Ensure bundle is set for the current language
-    Bundle.setLanguage(self.currentLanguage.rawValue)
+  init(defaults: UserDefaults = .standard) {
+    self.defaults = defaults
+    currentLanguage = defaults.string(forKey: "selected_language")
+      .flatMap(SupportedLanguage.init(rawValue:)) ?? .english
   }
 
   enum SupportedLanguage: String, CaseIterable, Identifiable {
@@ -72,69 +73,17 @@ class LocalizationManager: ObservableObject {
 
   func setLanguage(_ language: SupportedLanguage) {
     self.currentLanguage = language
-    UserDefaults.standard.set(language.rawValue, forKey: "selected_language")
-    UserDefaults.standard.synchronize()
-
-    Bundle.setLanguage(language.rawValue)
-    objectWillChange.send()
-  }
-
-  private func loadSavedLanguage() {
-    if let savedLanguage = UserDefaults.standard.string(forKey: "selected_language"),
-      let language = SupportedLanguage(rawValue: savedLanguage) {
-      self.currentLanguage = language
-      Bundle.setLanguage(language.rawValue)
-    }
+    defaults.set(language.rawValue, forKey: "selected_language")
   }
 
   func localizedString(for key: String) -> String {
-    NSLocalizedString(key, comment: "")
+    let bundle = Bundle.main.path(forResource: currentLanguage.rawValue, ofType: "lproj")
+      .flatMap(Bundle.init(path:)) ?? .main
+    return NSLocalizedString(key, bundle: bundle, comment: "")
   }
 
   func localizedString(for key: String, arguments: CVarArg...) -> String {
-    let format = NSLocalizedString(key, comment: "")
-    return String(format: format, arguments: arguments)
-  }
-}
-
-extension Bundle {
-  private static var currentLanguageBundle: Bundle?
-
-  static func setLanguage(_ language: String) {
-    guard let path = Bundle.main.path(forResource: language, ofType: "lproj"),
-      let bundle = Bundle(path: path)
-    else {
-      return
-    }
-
-    self.currentLanguageBundle = bundle
-  }
-
-  func localizedString(forKey key: String, value: String?, table tableName: String?) -> String {
-    if let bundle = Bundle.currentLanguageBundle {
-      return bundle.localizedString(forKey: key, value: value, table: tableName)
-    }
-    return NSLocalizedString(
-      key, tableName: tableName, bundle: self, value: value ?? "", comment: "")
-  }
-}
-
-// MARK: - SwiftUI Integration
-
-extension View {
-  func localized(_ key: String) -> some View {
-    self.modifier(LocalizationModifier(key: key))
-  }
-}
-
-struct LocalizationModifier: ViewModifier {
-  let key: String
-
-  func body(content: Content) -> some View {
-    content
-      .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
-        // Trigger view update when language changes
-      }
+    String(format: localizedString(for: key), arguments: arguments)
   }
 }
 
@@ -146,7 +95,7 @@ extension String {
   }
 
   func localized(arguments: CVarArg...) -> String {
-    LocalizationManager.shared.localizedString(for: self, arguments: arguments)
+    String(format: localized, arguments: arguments)
   }
 }
 
@@ -158,7 +107,7 @@ extension Text {
   }
 
   init(localized key: String, arguments: CVarArg...) {
-    let localizedString = LocalizationManager.shared.localizedString(for: key, arguments: arguments)
+    let localizedString = String(format: key.localized, arguments: arguments)
     self.init(localizedString)
   }
 }
@@ -171,7 +120,9 @@ struct LocalizationSettingsView: View {
   var body: some View {
     Form {
       Section {
-        Picker("Language".localized, selection: self.$localizationManager.currentLanguage) {
+        Picker("Language".localized, selection: Binding(
+          get: { localizationManager.currentLanguage }, set: localizationManager.setLanguage
+        )) {
           ForEach(LocalizationManager.SupportedLanguage.allCases) { language in
             HStack {
               Text(language.nativeName)
@@ -185,19 +136,7 @@ struct LocalizationSettingsView: View {
         }
         .pickerStyle(MenuPickerStyle())
 
-        Text("Changing the language will restart the application.".localized)
-          .font(.caption)
-          .foregroundColor(.secondary)
-      }
-
-      Section("About Localization".localized) {
-        Text(
-          "APGI Explorer supports multiple languages to make psychological assessment accessible to users worldwide."
-            .localized
-        )
-        .font(.body)
-
-        Text("Contributions for additional translations are welcome on GitHub.".localized)
+        Text("Some content is available only in English.".localized)
           .font(.caption)
           .foregroundColor(.secondary)
       }

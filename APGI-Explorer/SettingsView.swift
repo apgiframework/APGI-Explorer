@@ -26,7 +26,7 @@ struct SettingsView: View {
       .frame(minWidth: 720, minHeight: 560)
     #else
       List {
-        ForEach(SettingsSection.allCases, id: \.self) { section in
+        ForEach(SettingsSection.allCases.filter { !$0.tabs.isEmpty }, id: \.self) { section in
           Section(section.title) {
             ForEach(section.tabs, id: \.self) { tab in
               NavigationLink(value: tab) {
@@ -77,7 +77,7 @@ struct SettingsView: View {
 
   @ViewBuilder
   private var settingsSections: some View {
-    ForEach(SettingsSection.allCases, id: \.self) { section in
+    ForEach(SettingsSection.allCases.filter { !$0.tabs.isEmpty }, id: \.self) { section in
       Section(section.title) {
         ForEach(section.tabs, id: \.self) { tab in
           #if os(macOS)
@@ -120,14 +120,24 @@ enum SettingsSection: CaseIterable {
 
   var tabs: [SettingsTab] {
     switch self {
-    case .preferences: [.general, .appearance, .charts]
+    case .preferences:
+      #if os(macOS)
+        [.general, .appearance, .charts]
+      #else
+        [.appearance, .charts]
+      #endif
     case .data:
       #if os(macOS)
         [.privacy, .exportBackup]
       #else
         [.privacy]
       #endif
-    case .system: [.notifications]
+    case .system:
+      #if os(macOS)
+        [.notifications]
+      #else
+        []
+      #endif
     }
   }
 }
@@ -169,19 +179,13 @@ enum SettingsTab: Hashable {
 struct NotificationsSettingsView: View {
   @State private var authorizationMessage = "Checking notification permission…"
   @State private var isRequestingAuthorization = false
-  @AppStorage("enableProfileUpdates") private var enableProfileUpdates = false
   @AppStorage("enableSystemAlerts") private var enableSystemAlerts = false
 
   var body: some View {
     Form {
-      Section(header: Text("Profile & Data")) {
-        Toggle("Profile Updates", isOn: self.$enableProfileUpdates)
-          .help("Get notified about profile changes and insights")
-      }
-
       Section(header: Text("System")) {
         Toggle("System Alerts", isOn: self.$enableSystemAlerts)
-          .help("Receive alerts for system events and errors")
+          .help("Receive alerts if an automatic backup fails")
       }
 
       Section {
@@ -210,6 +214,7 @@ struct NotificationsSettingsView: View {
 }
 
 struct ExportBackupSettingsView: View {
+  @EnvironmentObject private var profileManager: ProfileManager
   @AppStorage("backupFrequency") private var backupFrequency = "weekly"
   @AppStorage("autoBackupEnabled") private var autoBackup = false
 
@@ -314,7 +319,7 @@ struct ExportBackupSettingsView: View {
         self.isWorking = true
         Task {
           do {
-            try await FileStorageManager.shared.restoreBackup(from: url)
+            try await profileManager.importFromBackup(url: url)
             await MainActor.run {
               self.operationMessage = "Backup restored successfully."
               self.showOperationAlert = true

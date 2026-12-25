@@ -4,7 +4,7 @@
     "name": "APGI-Explorer",
     "spec": "APGI-VAL-SPEC-1.2",
     "spec_status": "Draft for approval",
-    "app_version": "1.0 (1)",
+    "app_version": "1.2 (2)",
     "repository": "apgiframework/APGI-Explorer",
     "release_owner": "PENDING: assign",
     "status": "Draft: owner and approver sign-off pending",
@@ -377,7 +377,7 @@
         "docs/COMPATIBILITY_MATRIX_ENTRY.md",
         "contracts/api-contract-pin.json"
       ],
-      "gap": "App 1.0, bank 1.0.0 and pinned contract are recorded. Compatibility with Protocol v1.2 is not claimed or tested.",
+      "gap": "App 1.2, bank 1.0.0 and pinned contract are recorded. Compatibility with Protocol v1.2 is not claimed or tested.",
       "test_set": "TC-REL-02"
     },
     "REL-005": {

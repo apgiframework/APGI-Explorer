@@ -3,8 +3,12 @@ title = "APGI Explorer secret scan"
 [extend]
 useDefault = true
 
-# Exceptions are matched by exact VALUE, never by path: Gitleaks skips whole files for path
-# allow-lists, which would hide a real credential added to an excluded file.
+# Source exceptions are matched by exact VALUE, never by source-file path.
+# Regenerable Python bytecode is excluded separately; its source is still scanned.
+
+[[allowlists]]
+description = "Regenerable Python bytecode (includes compiled synthetic scan fixtures); Python source remains scanned"
+paths = ['''(^|/)__pycache__/[^/]+\.pyc$''']
 
 # Exact, truncated example values documented in the pinned OpenAPI contracts. These are the
 # only credential-value exceptions; any other value is still reported wherever it appears.

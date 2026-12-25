@@ -39,9 +39,10 @@ struct ExportView: View {
           ScoreRow(parameter: ScoreLabels.prioritisation, value: self.apgiProfile.precision)
           ScoreRow(parameter: ScoreLabels.threshold, value: self.apgiProfile.threshold)
           ScoreRow(parameter: ScoreLabels.bodySignal, value: self.apgiProfile.somaticBias)
-          ScoreRow(parameter: "ι (Interaction Score)", value: self.apgiProfile.interactionScore)
-          ScoreRow(parameter: "τ (Temporal Stability)", value: self.apgiProfile.temporalStability)
-          ScoreRow(parameter: "φ (Environmental Fit)", value: self.apgiProfile.environmentalFit)
+          ScoreRow(parameter: "Interaction responses", value: self.apgiProfile.interactionScore)
+          ScoreRow(parameter: "Change and recovery responses", value: self.apgiProfile.temporalStability)
+          ScoreRow(parameter: "Context sensitivity responses", value: self.apgiProfile.environmentalFit)
+          Text(ScientificProvenance.additionalGroupsNotice).font(.caption).foregroundStyle(.secondary)
         }
       }
       .padding(.vertical, 8)
@@ -82,6 +83,7 @@ struct ExportView: View {
         }
       }
       .onAppear {
+        if !exportFormat.category.formats.contains(exportFormat) { exportFormat = .json }
         Task {
           self.profileType = await self.profileManager.determineProfileType(
             for: self.profile.results)
@@ -103,32 +105,8 @@ struct ExportView: View {
     Task(priority: .userInitiated) { @MainActor in
       do {
         let startTime = Date()
-        var url: URL?
-
-        // Use ResearchExportManager for specialized formats
-        if self.exportFormat.category == .statistical || self.exportFormat.category == .bibliography
-          || self.exportFormat.category == .academic {
-          let apgiScores = await self.profileManager.enhancedProfile(from: self.profile.results)
-          let profileExport = ProfileExport(
-            version: "1.0",
-            timestamp: Date(),
-            profile: profile,
-            apgiScores: apgiScores
-          )
-
-          let exportData = try ResearchExportManager.shared.exportProfile(
-            profileExport, format: self.exportFormat)
-          let filename = ExportUtilities.generateExportFilename(
-            profile: self.profile, format: self.exportFormat)
-          let tempDir = ExportUtilities.getTemporaryDirectory()
-          let exportedURL = tempDir.appendingPathComponent(filename)
-          try exportData.write(to: exportedURL, options: .atomic)
-          url = exportedURL
-        } else {
-          // Use existing ProfileManager for basic formats
-          url = await self.profileManager.getExportURL(for: self.profile, format: self.exportFormat)
-        }
-
+        let format = self.exportFormat
+        let url = await self.profileManager.getExportURL(for: self.profile, format: format)
         if let exportURL = url {
           self.exportFileURL = exportURL
           self.showShareSheet = true
@@ -138,7 +116,7 @@ struct ExportView: View {
             os_log("Export completed in %.2f seconds", duration)
           }
 
-          self.toast = .success("Profile exported successfully as \(self.exportFormat.rawValue)")
+          self.toast = .success("Profile exported successfully as \(format.rawValue)")
         } else {
           throw AppError.exportFailed(
             underlying: NSError(
@@ -165,7 +143,7 @@ struct ScoreRow: View {
       Text(self.parameter)
         .font(.subheadline)
       Spacer()
-      Text("\(Int(self.value))")
+      Text(self.value.formatted(.number.precision(.fractionLength(0))))
         .font(.body.monospacedDigit())
         .foregroundColor(self.scoreColor)
     }

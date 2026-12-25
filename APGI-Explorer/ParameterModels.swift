@@ -24,9 +24,9 @@ struct ParameterRange: Codable {
 
   var formattedRange: String {
     if self.min == self.max {
-      return "\(Int(self.min))\(self.unit.symbol)"
+      return "\(self.min.formatted(.number.precision(.fractionLength(0...6))))\(self.unit.symbol)"
     }
-    return "\(Int(self.min))-\(Int(self.max))\(self.unit.symbol)"
+    return "\(self.min.formatted(.number.precision(.fractionLength(0...6))))-\(self.max.formatted(.number.precision(.fractionLength(0...6))))\(self.unit.symbol)"
   }
 
   /// The average value of the range
@@ -87,7 +87,7 @@ struct PrecisionProfile: Codable {
       case .baseline:
         "baseline"
       default:
-        "\(self.description)(\(self.value)σ)"
+        "\(self.description) (\(self.value) illustration units)"
       }
     }
   }
@@ -115,9 +115,9 @@ struct ThresholdRange: Codable {
   }
 
   var formattedRange: String {
-    let varianceText = self.variance > 0 ? " (±\(Int(self.variance))% variance)" : ""
+    let varianceText = self.variance > 0 ? " (±\(self.variance.formatted(.number.precision(.fractionLength(0...6))))\(self.unit.symbol) variation)" : ""
     return
-      "\(self.adjustment > 0 ? "+" : "")\(Int(self.adjustment))\(self.unit.symbol)\(varianceText)"
+      "\(self.adjustment > 0 ? "+" : "")\(self.adjustment.formatted(.number.precision(.fractionLength(0...6))))\(self.unit.symbol)\(varianceText)"
   }
 }
 

@@ -2,11 +2,15 @@ import Foundation
 import Security
 
 class KeychainManager {
-  static let shared = KeychainManager()
-  private init() {
+  static let shared = KeychainManager(service: "com.lesoto.APGI-Explorer")
+  private let service: String
+  private let userDefaultsKeyPrefix: String
+
+  init(service: String) {
+    self.service = service
+    self.userDefaultsKeyPrefix = service == "com.lesoto.APGI-Explorer" ? "keychain_fallback_" : "keychain_fallback_\(service)_"
   }
 
-  private let service = "com.lesoto.APGI-Explorer"
   private let useUserDefaultsFallback: Bool = {
     #if targetEnvironment(simulator)
       return true
@@ -14,7 +18,6 @@ class KeychainManager {
       return false
     #endif
   }()
-  private let userDefaultsKeyPrefix = "keychain_fallback_"
 
   enum KeychainError: Error, LocalizedError {
     case itemNotFound
@@ -50,9 +53,11 @@ class KeychainManager {
       kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
     ]
 
-    SecItemDelete(query as CFDictionary)
-
     let status = SecItemAdd(query as CFDictionary, nil)
+    if status == errSecDuplicateItem {
+      try update(data, forKey: key)
+      return
+    }
     guard status == errSecSuccess else {
       throw KeychainError.osError(status)
     }
@@ -128,7 +133,7 @@ class KeychainManager {
     }
   }
 
-  func contains(forKey key: String) -> Bool {
+  func contains(forKey key: String) throws -> Bool {
     if useUserDefaultsFallback {
       return UserDefaults.standard.data(forKey: userDefaultsKeyPrefix + key) != nil
     }
@@ -137,8 +142,6 @@ class KeychainManager {
       _ = try self.retrieve(forKey: key)
       return true
     } catch KeychainError.itemNotFound {
-      return false
-    } catch {
       return false
     }
   }

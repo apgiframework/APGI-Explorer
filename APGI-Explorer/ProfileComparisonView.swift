@@ -1,7 +1,7 @@
 import Charts
 import SwiftUI
 
-// ComparisonData and data models are in ComparisonDataStructures.swift
+// Chart data models are in ComparisonDataStructures.swift
 // Chart views are in ComparisonChartViews.swift
 
 struct ProfileComparisonView: View {
@@ -11,7 +11,6 @@ struct ProfileComparisonView: View {
   @State private var selectedProfile1: QuizProfile?
   @State private var selectedProfile2: QuizProfile?
   @AppStorage("defaultComparisonMode") private var comparisonModeRaw: String = ComparisonMode.radar.rawValue
-  @State private var isLoading = false
   @State private var lastComparedProfiles: [QuizProfile] = []
 
   private var safeComparisonMode: Binding<ComparisonMode> {
@@ -27,14 +26,9 @@ struct ProfileComparisonView: View {
       }
     )
   }
-  @State private var error: Error?
+  @State private var exportFailed = false
   @State private var showExportSheet = false
   @State private var exportData: Data?
-  @State private var chartData: [ChartDataPoint]?
-
-  /// Performance optimization: Lazy loading for chart data
-  @State private var isChartVisible = false
-
   var body: some View {
     ScrollView {
       LazyVStack(spacing: 20) {
@@ -50,7 +44,6 @@ struct ProfileComparisonView: View {
         }
         .padding(.top, 20)
         .padding(.bottom, 10)
-        .memoryEfficient()
 
         // Profile Selection Cards
         HStack(spacing: 20) {
@@ -68,7 +61,6 @@ struct ProfileComparisonView: View {
             }
         }
         .padding(.horizontal)
-        .memoryEfficient()
 
         // Comparison Mode Picker with Icons
         VStack(alignment: .leading, spacing: 8) {
@@ -92,9 +84,9 @@ struct ProfileComparisonView: View {
         .padding(.vertical, 10)
 
         // Main Content Area
-        if self.isLoading {
+        if self.profileManager.isLoading {
           self.loadingView
-        } else if let error {
+        } else if let error = self.profileManager.error {
           self.errorView(error: error)
         } else if self.selectedProfile1 != nil, self.selectedProfile2 != nil {
           self.comparisonChart
@@ -117,17 +109,31 @@ struct ProfileComparisonView: View {
         self.performComparison()
       }
     }
+    .onReceive(profileManager.$profiles) { profiles in
+      let first = profiles.first { $0.id == selectedProfile1?.id }
+      let second = profiles.first { $0.id == selectedProfile2?.id }
+      if first != selectedProfile1 || second != selectedProfile2 {
+        selectedProfile1 = first
+        selectedProfile2 = second
+        lastComparedProfiles.removeAll()
+        showExportSheet = false
+        exportData = nil
+      }
+    }
+    .alert("The comparison could not be exported.", isPresented: $exportFailed) {
+      Button("OK", role: .cancel) {}
+    }
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
         Menu {
           Button(
-            action: self.exportComparison,
+            action: { self.exportComparison(asPDF: false) },
             label: {
               Label("Export as Image", systemImage: "square.and.arrow.up")
             })
 
           Button(
-            action: { self.showExportSheet = true },
+            action: { self.exportComparison(asPDF: true) },
             label: {
               Label("Export as PDF", systemImage: "doc.text")
             })
@@ -145,8 +151,7 @@ struct ProfileComparisonView: View {
   }
 
   private var comparisonChart: some View {
-    // Performance optimization: Lazy load chart only when visible
-    LazyVStack(alignment: .leading, spacing: 10) {
+    VStack(alignment: .leading, spacing: 10) {
       HStack {
         Text(
           "Comparison: \(self.selectedProfile1?.name ?? "Unknown") vs \(self.selectedProfile2?.name ?? "Unknown")"
@@ -161,49 +166,32 @@ struct ProfileComparisonView: View {
       }
       .padding(.horizontal)
 
-      // Lazy load chart content
-      let comparisonData = ComparisonData(
-        profile1: selectedProfile1,
-        profile2: selectedProfile2,
-        mode: ComparisonMode(rawValue: comparisonModeRaw) ?? .radar
-      )
-      lazyLoad(data: comparisonData) { data in
-        if let profile1 = data.profile1, let profile2 = data.profile2 {
-          ZStack {
-            RoundedRectangle(cornerRadius: 12)
-              .fill(Color.white)
-              .shadow(color: Color.black.opacity(0.1), radius: 8, x: 0, y: 2)
+      if let profile1 = selectedProfile1, let profile2 = selectedProfile2 {
+        ZStack {
+          RoundedRectangle(cornerRadius: 12)
+            .fill(AppColors.secondaryBackground)
+            .shadow(color: Color.black.opacity(0.1), radius: 8, x: 0, y: 2)
 
-            VStack {
-              switch data.mode {
-              case .radar:
-                RadarComparisonChart(profile1: profile1, profile2: profile2)
-                  .frame(height: 420)
-              case .bar:
-                BarComparisonChart(profile1: profile1, profile2: profile2)
-                  .frame(height: 350)
-              case .table:
-                ComparisonTableView(profile1: profile1, profile2: profile2)
-              case .line:
-                LineComparisonChart(profile1: profile1, profile2: profile2)
-                  .frame(height: 350)
-                  .padding()
-                  .id("line-chart-\(profile1.id)-\(profile2.id)")
-              }
+          VStack {
+            switch safeComparisonMode.wrappedValue {
+            case .radar:
+              RadarComparisonChart(profile1: profile1, profile2: profile2)
+                .frame(height: 420)
+            case .bar:
+              BarComparisonChart(profile1: profile1, profile2: profile2)
+                .frame(height: 350)
+            case .table:
+              ComparisonTableView(profile1: profile1, profile2: profile2)
+            case .line:
+              LineComparisonChart(profile1: profile1, profile2: profile2)
+                .frame(height: 350)
+                .padding()
+                .id("line-chart-\(profile1.id)-\(profile2.id)")
             }
           }
-          .padding(.horizontal)
-          .memoryEfficient()
         }
+        .padding(.horizontal)
       }
-    }
-    .onAppear {
-      self.isChartVisible = true
-    }
-    .onDisappear {
-      self.isChartVisible = false
-      // Clear chart data when not visible to save memory
-      self.chartData = nil
     }
   }
 
@@ -220,7 +208,7 @@ struct ProfileComparisonView: View {
           .foregroundColor(.primary)
 
         Text(
-          "Select two profiles to begin comparing their psychological parameters and gain insights into their differences and similarities."
+          "Select two saved profiles to compare your questionnaire scores."
         )
         .font(.body)
         .foregroundColor(.secondary)
@@ -289,41 +277,14 @@ struct ProfileComparisonView: View {
 
       ZStack {
         RoundedRectangle(cornerRadius: 12)
-          .fill(Color.white)
+          .fill(AppColors.secondaryBackground)
           .shadow(color: Color.black.opacity(0.1), radius: 8, x: 0, y: 2)
 
         VStack(spacing: 16) {
           if let profile1 = selectedProfile1, let profile2 = selectedProfile2 {
-            let apgiProfile1 = QuizModel.calculateAPGIProfile(from: profile1.results)
-            let apgiProfile2 = QuizModel.calculateAPGIProfile(from: profile2.results)
-
-            self.differenceItem(
-              title: ScoreLabels.reactivity,
-              value1: Int(apgiProfile1.epsilon),
-              value2: Int(apgiProfile2.epsilon),
-              isHigherBetter: false
-            )
-
-            self.differenceItem(
-              title: ScoreLabels.prioritisation,
-              value1: Int(apgiProfile1.precision),
-              value2: Int(apgiProfile2.precision),
-              isHigherBetter: true
-            )
-
-            self.differenceItem(
-              title: ScoreLabels.threshold,
-              value1: Int(apgiProfile1.threshold),
-              value2: Int(apgiProfile2.threshold),
-              isHigherBetter: true
-            )
-
-            self.differenceItem(
-              title: ScoreLabels.bodySignal,
-              value1: Int(apgiProfile1.somaticBias),
-              value2: Int(apgiProfile2.somaticBias),
-              isHigherBetter: false
-            )
+            ForEach(ComparisonScore.rows(profile1, profile2)) { score in
+              self.differenceItem(score)
+            }
           }
         }
         .padding()
@@ -377,93 +338,34 @@ struct ProfileComparisonView: View {
     }
   }
 
-  @ViewBuilder
-  private func differenceItem(title: String, value1: Int, value2: Int, isHigherBetter: Bool)
-    -> some View {
-    let diff = value1 - value2
-    let isPositive = isHigherBetter ? (diff > 0) : (diff < 0)
-    let difference = abs(diff)
-
-    VStack(alignment: .leading, spacing: 6) {
+  private func differenceItem(_ score: ComparisonScore) -> some View {
+    let difference = abs(Double(score.value1) - Double(score.value2))
+    return VStack(alignment: .leading, spacing: 6) {
       HStack {
-        Text(title)
-          .font(.subheadline.bold())
-
+        Text(score.category).font(.subheadline.bold())
         Spacer()
-
-        if diff != 0 {
-          HStack(spacing: 4) {
-            Image(systemName: isPositive ? "arrow.up.right" : "arrow.down.right")
-              .foregroundColor(isPositive ? .green : .red)
-
-            Text("\(difference)%")
-              .font(.caption.bold())
-              .foregroundColor(isPositive ? .green : .red)
-          }
-          .padding(.horizontal, 8)
-          .padding(.vertical, 4)
-          .background((isPositive ? Color.green : Color.red).opacity(0.1))
-          .cornerRadius(8)
-        }
+        Text("\(difference.formatted()) \(difference == 1 ? "point" : "points") apart")
+          .font(.caption.bold())
+          .foregroundStyle(.secondary)
       }
+      scoreBar(name: selectedProfile1?.name ?? "Profile 1", value: score.value1, color: .blue)
+      scoreBar(name: selectedProfile2?.name ?? "Profile 2", value: score.value2, color: .orange)
+    }
+  }
 
-      HStack(spacing: 16) {
-        Text(self.selectedProfile1?.name ?? "Profile 1")
-          .font(.caption)
-          .frame(width: 80, alignment: .leading)
-
-        GeometryReader { geometry in
-          HStack(spacing: 0) {
-            Rectangle()
-              .fill(Color.blue.opacity(0.7))
-              .frame(
-                width: max(
-                  0,
-                  min(
-                    geometry.size.width - 60,
-                    (geometry.size.width - 60) * CGFloat(max(0, min(100, value1))) / 100)),
-                height: 8
-              )
-              .cornerRadius(4)
-
-            Spacer(minLength: 0)
-          }
-        }
-        .frame(height: 8)
-
-        Text("\(value1)%")
-          .font(.caption.monospacedDigit())
-          .frame(width: 40, alignment: .trailing)
-      }
-
-      HStack(spacing: 16) {
-        Text(self.selectedProfile2?.name ?? "Profile 2")
-          .font(.caption)
-          .frame(width: 80, alignment: .leading)
-
-        GeometryReader { geometry in
-          HStack(spacing: 0) {
-            Rectangle()
-              .fill(Color.orange.opacity(0.7))
-              .frame(
-                width: max(
-                  0,
-                  min(
-                    geometry.size.width - 60,
-                    (geometry.size.width - 60) * CGFloat(max(0, min(100, value2))) / 100)),
-                height: 8
-              )
-              .cornerRadius(4)
-
-            Spacer(minLength: 0)
-          }
-        }
-        .frame(height: 8)
-
-        Text("\(value2)%")
-          .font(.caption.monospacedDigit())
-          .frame(width: 40, alignment: .trailing)
-      }
+  private func scoreBar(name: String, value: Int, color: Color) -> some View {
+    HStack(spacing: 16) {
+      Text(name)
+        .font(.caption)
+        .frame(width: 80, alignment: .leading)
+      ProgressView(value: Double(min(100, max(0, value))), total: 100)
+        .progressViewStyle(.linear)
+        .tint(color)
+        .accessibilityLabel(name)
+        .accessibilityValue("\(value) points")
+      Text(String(value))
+        .font(.caption.monospacedDigit())
+        .frame(width: 40, alignment: .trailing)
     }
   }
 
@@ -476,34 +378,39 @@ struct ProfileComparisonView: View {
     let profiles = [profile1, profile2]
     guard profiles != lastComparedProfiles else { return }
     lastComparedProfiles = profiles
-    isLoading = false
-    error = nil
-    let type1 = profileManager.determineProfileType(for: QuizModel.calculateAPGIProfile(from: profile1.results))
-    let type2 = profileManager.determineProfileType(for: QuizModel.calculateAPGIProfile(from: profile2.results))
-    dependencies.getAnalyticsService().track(event: .comparisonStarted(profileTypes: [type1, type2]))
+    dependencies.getAnalyticsService().track(event: .comparisonStarted)
   }
 
-  private func exportComparison() {
-    // In a real app, this would generate a PDF or image of the comparison
-    // For now, we'll just show a preview of what would be exported
+  private func exportComparison(asPDF: Bool) {
+    guard selectedProfile1 != nil, selectedProfile2 != nil else { return }
+    let chart = comparisonChart.frame(width: 800).padding().background(AppColors.primaryBackground)
+    let renderer = ImageRenderer(content: chart)
+    if asPDF {
+      exportData = Self.pdfData(using: renderer)
+    } else {
+      #if canImport(UIKit)
+        exportData = renderer.uiImage?.pngData()
+      #elseif canImport(AppKit)
+        exportData = renderer.nsImage?.tiffRepresentation
+      #endif
+    }
+    showExportSheet = exportData != nil
+    exportFailed = exportData == nil
+  }
 
-    let renderer = ImageRenderer(content: comparisonChart)
-
-    #if canImport(UIKit)
-      if let uiImage = renderer.uiImage {
-        if let data = uiImage.pngData() {
-          self.exportData = data
-          self.showExportSheet = true
-        }
-      }
-    #elseif canImport(AppKit)
-      if let nsImage = renderer.nsImage {
-        if let data = nsImage.tiffRepresentation {
-          self.exportData = data
-          self.showExportSheet = true
-        }
-      }
-    #endif
+  static func pdfData<Content: View>(using renderer: ImageRenderer<Content>) -> Data? {
+    let data = NSMutableData()
+    guard let consumer = CGDataConsumer(data: data as CFMutableData) else { return nil }
+    renderer.render { size, draw in
+      guard size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0 else { return }
+      var bounds = CGRect(origin: .zero, size: size)
+      guard let context = CGContext(consumer: consumer, mediaBox: &bounds, nil) else { return }
+      context.beginPDFPage(nil)
+      draw(context)
+      context.endPDFPage()
+      context.closePDF()
+    }
+    return data.length > 0 ? data as Data : nil
   }
 
   private func loadProfiles() async {

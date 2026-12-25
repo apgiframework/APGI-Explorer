@@ -7,6 +7,7 @@ so this file is not itself a finding.
 import os
 import shutil
 import sys
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,8 +28,26 @@ def scan_files(files):
     return code, findings
 
 
+class ScannerFailureTests(unittest.TestCase):
+    def test_failure_without_a_report_cannot_pass(self):
+        script = run_secret_scan.ROOT / 'scripts/run_secret_scan.py'
+        result = subprocess.run([sys.executable, str(script), '--gitleaks', 'false'],
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn('passed', result.stdout)
+
+
 @unittest.skipUnless(BINARY, 'set GITLEAKS to the pinned gitleaks binary')
 class SecretScanTests(unittest.TestCase):
+    def test_compiled_fixture_cache_is_excluded_but_python_source_is_scanned(self):
+        value = 'k3Jx9Qz7' + 'Lm2Vb8Nw4' + 'Rt6Yh1Pd5' + 'Sa0Fg7Uc3'
+        text = f'api_key = "{value}"\n'
+        code, findings = scan_files({'scripts/__pycache__/fixture.pyc': text})
+        self.assertEqual((code, findings), (0, []))
+        code, findings = scan_files({'scripts/fixture.py': text})
+        self.assertEqual(code, 1)
+        self.assertTrue(findings)
+
     def test_ordinary_keychain_identifiers_pass(self):
         code, findings = scan_files({'Keychain.swift': '''
             private let service = "org.apgiframework.APGI-Explorer.research"

@@ -1,4 +1,4 @@
-#if os(macOS)
+#if os(macOS) && DEBUG
 import Accessibility
 import AppKit
 import Foundation
@@ -166,21 +166,5 @@ class ScreenNavigator {
     // This is a placeholder for swipe gesture implementation
     self.logger.log("   ↳ Performing swipe: \(direction)")
   }
-
-  /// Get current screen information
-  func getCurrentScreenInfo() -> ScreenInfo? {
-    // This would analyze the current screen state and return relevant information
-    nil
-  }
 }
 #endif
-
-// MARK: - Screen Info
-
-struct ScreenInfo {
-  let name: String
-  let identifier: String
-  let availableElements: [String]
-  let currentFocus: String?
-  let isReady: Bool
-}

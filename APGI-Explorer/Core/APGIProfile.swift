@@ -11,13 +11,13 @@ nonisolated enum ParameterLevel: String, CaseIterable, Sendable {
   case high = "High"
   case veryHigh = "Very High"
 
-  var rawValue: String {
-    switch self {
-    case .veryLow: "Very Low"
-    case .low: "Low"
-    case .moderate: "Moderate"
-    case .high: "High"
-    case .veryHigh: "Very High"
+  static func category(for score: Double) -> Self {
+    switch score {
+    case 0 ..< 25: .veryLow
+    case 25 ..< 40: .low
+    case 40 ..< 60: .moderate
+    case 60 ..< 75: .high
+    default: .veryHigh
     }
   }
 }
@@ -33,75 +33,19 @@ nonisolated struct APGIProfile: Codable, Equatable, Sendable {
     var temporalStability: Double
     var environmentalFit: Double
 
-    var epsilonCategory: ParameterLevel {
-        switch self.epsilon {
-        case 0 ..< 25: .veryLow
-        case 25 ..< 40: .low
-        case 40 ..< 60: .moderate
-        case 60 ..< 75: .high
-        default: .veryHigh
-        }
-    }
+    var epsilonCategory: ParameterLevel { .category(for: epsilon) }
 
-    var precisionCategory: ParameterLevel {
-        switch self.precision {
-        case 0 ..< 25: .veryLow
-        case 25 ..< 40: .low
-        case 40 ..< 60: .moderate
-        case 60 ..< 75: .high
-        default: .veryHigh
-        }
-    }
+    var precisionCategory: ParameterLevel { .category(for: precision) }
 
-    var thresholdCategory: ParameterLevel {
-        switch self.threshold {
-        case 0 ..< 25: .veryLow
-        case 25 ..< 40: .low
-        case 40 ..< 60: .moderate
-        case 60 ..< 75: .high
-        default: .veryHigh
-        }
-    }
+    var thresholdCategory: ParameterLevel { .category(for: threshold) }
 
-    var somaticCategory: ParameterLevel {
-        switch self.somaticBias {
-        case 0 ..< 25: .veryLow
-        case 25 ..< 40: .low
-        case 40 ..< 60: .moderate
-        case 60 ..< 75: .high
-        default: .veryHigh
-        }
-    }
+    var somaticCategory: ParameterLevel { .category(for: somaticBias) }
 
-    var interactionCategory: ParameterLevel {
-        switch self.interactionScore {
-        case 0 ..< 25: .veryLow
-        case 25 ..< 40: .low
-        case 40 ..< 60: .moderate
-        case 60 ..< 75: .high
-        default: .veryHigh
-        }
-    }
+    var interactionCategory: ParameterLevel { .category(for: interactionScore) }
 
-    var temporalCategory: ParameterLevel {
-        switch self.temporalStability {
-        case 0 ..< 25: .veryLow
-        case 25 ..< 40: .low
-        case 40 ..< 60: .moderate
-        case 60 ..< 75: .high
-        default: .veryHigh
-        }
-    }
+    var temporalCategory: ParameterLevel { .category(for: temporalStability) }
 
-    var environmentalCategory: ParameterLevel {
-        switch self.environmentalFit {
-        case 0 ..< 25: .veryLow
-        case 25 ..< 40: .low
-        case 40 ..< 60: .moderate
-        case 60 ..< 75: .high
-        default: .veryHigh
-        }
-    }
+    var environmentalCategory: ParameterLevel { .category(for: environmentalFit) }
 
     /// Computed properties for export compatibility
     var overall: Double {

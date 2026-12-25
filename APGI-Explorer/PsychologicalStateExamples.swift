@@ -2068,10 +2068,19 @@ extension PsychologicalState {
     self.parameters.somaticBias.formattedRange
   }
 
-  /// Calculates similarity between two psychological states based on their parameters
+  /// Editorial ranking within one illustration unit/context. The fixed drawing
+  /// spans (100, 5, 100, 3) are not biological calibration or psychological distance.
+  func hasComparableCoordinates(to other: PsychologicalState) -> Bool {
+    parameters.predictionError.accuracy.unit == other.parameters.predictionError.accuracy.unit
+      && parameters.predictionError.context == other.parameters.predictionError.context
+      && parameters.threshold.unit == other.parameters.threshold.unit
+  }
+
+  /// Calculates similarity between compatible illustration coordinates
   /// - Parameter other: The other state to compare with
   /// - Returns: A similarity score between 0 (completely different) and 1 (identical)
   func similarity(to other: PsychologicalState) -> Double {
+    guard hasComparableCoordinates(to: other) else { return 0 }
     // Calculate similarity for each parameter and weight them
     let predictionErrorSimilarity =
       1.0

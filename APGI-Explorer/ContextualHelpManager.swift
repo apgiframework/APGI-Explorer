@@ -18,7 +18,10 @@ class ContextualHelpManager: ObservableObject {
     @Published var completedTutorials: Set<String> = []
     @Published var availableTutorials: [Tutorial] = []
 
-    private init() {
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         self.loadCompletedTutorials()
         self.setupAvailableTutorials()
     }
@@ -53,7 +56,7 @@ class ContextualHelpManager: ObservableObject {
     }
 
     private func loadCompletedTutorials() {
-        if let data = UserDefaults.standard.data(forKey: "completedTutorials"),
+        if let data = defaults.data(forKey: "completedTutorials"),
            let decoded = try? JSONDecoder().decode(Set<String>.self, from: data) {
             self.completedTutorials = decoded
         }
@@ -61,7 +64,7 @@ class ContextualHelpManager: ObservableObject {
 
     private func saveCompletedTutorials() {
         if let encoded = try? JSONEncoder().encode(completedTutorials) {
-            UserDefaults.standard.set(encoded, forKey: "completedTutorials")
+            defaults.set(encoded, forKey: "completedTutorials")
         }
     }
 

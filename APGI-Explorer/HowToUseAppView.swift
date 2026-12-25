@@ -28,9 +28,10 @@ struct HowToUseAppView: View {
         }
 
         guideSection("Change preferences and manage data", symbol: "gearshape") {
-          Text("Open **Settings** from the navigation bar. General and Appearance contain app preferences; Charts contains chart options; "
-            + "Data & Privacy includes privacy information and data actions; Export & Backup contains profile backup and import tools.")
-          Text("Some system permissions, such as notifications, are also controlled in your device’s system settings.")
+          Text("Open **Settings** to check the API connection, change appearance, choose the comparison view, or manage local data under Privacy.")
+          #if os(macOS)
+            Text("Export & Backup lets you create or import a backup. Notifications controls alerts for failed automatic backups.")
+          #endif
         }
 
         Text("Personal mode works without sending questionnaire answers to APGI. "

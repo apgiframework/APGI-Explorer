@@ -48,6 +48,7 @@ actor ResearchWorkflow {
   /// Fetches and verifies everything shown before consent: config, pinned item bank, consent texts.
   func prepare() async throws -> ResearchPreparation {
     try requireEnabled()
+    preparation = nil
     let config = try await client.config()
     guard config.researchEnabled else { throw ResearchContractError.unavailable("Research is not open yet.") }
     guard config.instrumentID == ResearchPins.instrumentID, config.bankSHA256 == ResearchPins.bankSHA256,
@@ -55,6 +56,10 @@ actor ResearchWorkflow {
     guard config.studyID != nil, config.batteryID != nil else { throw ResearchContractError.unavailable("No study is configured.") }
     let bank = try ResearchBankValidator.validate(try await client.itemBank(), expectedInstrumentID: ResearchPins.instrumentID,
                                                   pinnedSHA256: ResearchPins.bankSHA256, expectedItemCount: ResearchPins.itemCount)
+    guard bank.version == config.bankVersion else { throw ResearchContractError.hashMismatch }
+    guard config.purposes.count == 4, config.purposes.allSatisfy({ $0.status == "approved" }) else {
+      throw ResearchContractError.consent("Expected four approved consent purposes.")
+    }
     let texts = try ResearchConsentValidator.validate(try await client.consentTexts(locale: locale),
                                                       expectedPurposes: Set(config.purposes.map(\.consentType)), locale: locale)
     for text in texts where config.purposes.first(where: { $0.consentType == text.purpose })?.version != text.version {
@@ -78,7 +83,12 @@ actor ResearchWorkflow {
     try await signIn(username: username, password: password)
   }
 
-  func signOut() async throws { try await credentials.signOut() }
+  func signOut() async throws {
+    try requireEnabled()
+    progress = nil
+    recorder = nil
+    try await credentials.signOut()
+  }
 
   // MARK: Enrolment
 
@@ -94,25 +104,31 @@ actor ResearchWorkflow {
       throw ResearchContractError.consent("unknown purpose")
     }
     let token = try await credentials.validAccessToken()
-    if let existing = try progressStore.load(), existing.bankSHA256 == prepared.bank.sha256 {
+    if let existing = try progressStore.load() {
+      guard existing.bankSHA256 == prepared.bank.sha256 else { throw ResearchContractError.bankMismatch }
+      try await verifyConsent(for: existing.participantID, prepared: prepared, token: token)
       progress = existing
     } else {
       let participant = try await account.createParticipant(token: token)
       for purpose in accepted.sorted() {
         try await client.grantConsent(participantID: participant, purpose: purpose, locale: locale, token: token)
       }
-      let status = try await client.consentStatus(participantID: participant, token: token)
-      for purpose in prepared.requiredPurposes where status[purpose] != true {
-        throw ResearchContractError.requiredConsentMissing(purpose)
-      }
+      try await verifyConsent(for: participant, prepared: prepared, token: token)
       let session = try await account.createSession(participantID: participant, studyID: study, batteryID: battery, token: token)
       let newProgress = ResearchProgress(participantID: participant, sessionID: session, bankSHA256: prepared.bank.sha256,
                                          nextSeqNo: 0, answers: [:])
-      progress = newProgress
       try progressStore.save(newProgress)
+      progress = newProgress
     }
     guard let current = progress else { throw ResearchContractError.notEnrolled }
     recorder = ResearchRecorder(bank: prepared.bank, clock: clock, resumeSeqNo: current.nextSeqNo, resumeAnswers: current.answers)
+  }
+
+  private func verifyConsent(for participant: String, prepared: ResearchPreparation, token: String) async throws {
+    let status = try await client.consentStatus(participantID: participant, token: token)
+    for purpose in prepared.requiredPurposes where status[purpose] != true {
+      throw ResearchContractError.requiredConsentMissing(purpose)
+    }
   }
 
   var isEnrolled: Bool { progress != nil }

@@ -70,14 +70,6 @@ class ReportGenerator {
       }
     }
 
-    var strengthsHTML: String {
-      profileType.strengths.map { "<li>\(ReportGenerator.escape($0))</li>" }.joined()
-    }
-
-    var challengesHTML: String {
-      profileType.challenges.map { "<li>\(ReportGenerator.escape($0))</li>" }.joined()
-    }
-
     var strategiesHTML: String {
       profileType.strategies.map { "<li>\(ReportGenerator.escape($0))</li>" }.joined()
     }
@@ -89,11 +81,9 @@ class ReportGenerator {
     let headerSection = buildHeaderSection(data: data)
     let parameterSection = buildParameterSection(blocks: data.parameterBlocks)
     let narrativeSection = buildNarrativeSection(data: data)
-    let statesSection = buildStatesSection(profileType: data.profileType)
     let normsSection = buildNormsSection(parameterData: data.parameterData)
     let trajectorySection = buildTrajectorySection(sortedTimeline: data.sortedTimeline)
     let scientificSection = buildScientificSection(profileType: data.profileType)
-    let resourcesSection = buildResourcesSection()
 
     return """
       <!DOCTYPE html>
@@ -111,11 +101,15 @@ class ReportGenerator {
               \(headerSection)
               \(parameterSection)
               \(narrativeSection)
-              \(statesSection)
+
               \(normsSection)
               \(trajectorySection)
               \(scientificSection)
-              \(resourcesSection)
+
+              <section class="section-card"><h2>Result provenance</h2>
+              <dl>\((data.profile.provenance ?? .legacy).fields.map { "<dt>\(escape($0.0))</dt><dd>\(escape($0.1))</dd>" }.joined())</dl>
+              <h3>Export writer</h3>
+              <dl>\(ResultProvenance.current.fields.map { "<dt>\(escape($0.0))</dt><dd>\(escape($0.1))</dd>" }.joined())</dl></section>
           </div>
       </body>
       </html>
@@ -146,28 +140,10 @@ class ReportGenerator {
   private static func buildNarrativeSection(data: ReportData) -> String {
     """
     <section class="section-card">
-        <h2>Profile Narrative</h2>
-        <div class="two-columns">
-            <div>
-                <h3>Strengths</h3>
-                <ul>\(data.strengthsHTML)</ul>
-            </div>
-            <div>
-                <h3>Challenges</h3>
-                <ul>\(data.challengesHTML)</ul>
-            </div>
-        </div>
-    </section>
-
-    <section class="section-card">
-        <h2>Personalized Strategies</h2>
+        <h2>Reflection</h2>
         <ul>\(data.strategiesHTML)</ul>
     </section>
     """
-  }
-
-  private static func buildStatesSection(profileType: APGIProfileType) -> String {
-    ""
   }
 
   private static func buildNormsSection(parameterData: [ParameterData]) -> String {
@@ -180,7 +156,7 @@ class ReportGenerator {
       historyHTML = "<p class=\"hint\">No saved snapshots yet. Your current profile will populate once you store it.</p>"
     } else {
       historyHTML = sortedTimeline.map { entry in
-        let summary = "\(ScoreLabels.reactivity): \(Int(entry.apgiProfile.epsilon)), \(ScoreLabels.prioritisation): \(Int(entry.apgiProfile.precision)), \(ScoreLabels.threshold): \(Int(entry.apgiProfile.threshold)), \(ScoreLabels.bodySignal): \(Int(entry.apgiProfile.somaticBias))"
+        let summary = "\(ScoreLabels.reactivity): \(String(format: "%.0f", entry.apgiProfile.epsilon)), \(ScoreLabels.prioritisation): \(String(format: "%.0f", entry.apgiProfile.precision)), \(ScoreLabels.threshold): \(String(format: "%.0f", entry.apgiProfile.threshold)), \(ScoreLabels.bodySignal): \(String(format: "%.0f", entry.apgiProfile.somaticBias))"
         return """
           <div class="history-card">
               <div class="history-header">
@@ -209,26 +185,6 @@ class ReportGenerator {
     <section class="section-card">
         <h2>Scientific Background</h2>
         <p>\(escape(profileType.scientificBackground))</p>
-    </section>
-    """
-  }
-
-  private static func buildResourcesSection() -> String {
-    let resourcesHTML = resourceRecommendations.map {
-      """
-      <li>
-          <strong>\(escape($0.title))</strong>
-          <p>\(escape($0.subtitle))</p>
-      </li>
-      """
-    }.joined()
-
-    return """
-    <section class="section-card">
-        <h2>Resources</h2>
-        <ul class="resources-list">
-            \(resourcesHTML)
-        </ul>
     </section>
     """
   }
@@ -419,32 +375,12 @@ class ReportGenerator {
   }
 
   private static func escape(_ string: String) -> String {
-    var sanitized = string
-    let replacements: [String: String] = [
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      "\"": "&quot;",
-      "'": "&#39;"
-    ]
-    replacements.forEach { sanitized = sanitized.replacingOccurrences(of: $0.key, with: $0.value) }
-    return sanitized
+    string.replacingOccurrences(of: "&", with: "&amp;")
+      .replacingOccurrences(of: "<", with: "&lt;")
+      .replacingOccurrences(of: ">", with: "&gt;")
+      .replacingOccurrences(of: "\"", with: "&quot;")
+      .replacingOccurrences(of: "'", with: "&#39;")
   }
-
-  private static let resourceRecommendations: [(title: String, subtitle: String)] = [
-    (
-      "APGI Primer",
-      "Review the questionnaire and its exploratory interpretation limits."
-    ),
-    (
-      "State Explorer Toolkit",
-      "Use curated state-maps to anticipate transitions and design micro-interventions."
-    ),
-    (
-      "Embodied Strategy Cards",
-      "Take the personalized strategies and embed them into rituals, bookmarks or reminders."
-    )
-  ]
 }
 
 extension APGIProfileType {

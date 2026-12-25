@@ -75,6 +75,11 @@ class PerformanceManager: ObservableObject {
           self?.adjustForLowMemory()
         case .normal:
           self?.memoryWarning = false
+          #if os(macOS)
+            self?.updatePerformanceMode()
+          #else
+            self?.performanceMode = .balanced
+          #endif
         }
       }
       .store(in: &self.cancellables)
@@ -101,14 +106,14 @@ class PerformanceManager: ObservableObject {
     private func updatePerformanceMode() {
       precondition(Thread.isMainThread)
       let isOnBattery = self.isOnBatteryPower()
-      self.performanceMode = isOnBattery ? .memory : .power
+      self.performanceMode = memoryWarning || isOnBattery ? .memory : .power
     }
 
     private func isOnBatteryPower() -> Bool {
       let snapshot = IOPSCopyPowerSourcesInfo().takeRetainedValue()
       let sources = IOPSCopyPowerSourcesList(snapshot).takeRetainedValue() as Array
       for source in sources {
-        if let info = IOPSGetPowerSourceDescription(snapshot, source).takeRetainedValue()
+        if let info = IOPSGetPowerSourceDescription(snapshot, source)?.takeUnretainedValue()
           as? [String: Any],
           let type = info[kIOPSTypeKey as String] as? String,
           type == kIOPSInternalBatteryType,
@@ -178,16 +183,18 @@ class MemoryMonitor: ObservableObject {
 
   private func setupMemoryPressureMonitoring() {
     self.source = DispatchSource.makeMemoryPressureSource(
-      eventMask: [.warning, .critical], queue: .main)
+      eventMask: [.normal, .warning, .critical], queue: .main)
 
     self.source?.setEventHandler { [weak self] in
       guard let self else { return }
 
-      let event = self.source?.mask
+      let event = self.source?.data
       if event?.contains(.critical) == true {
         self.memoryPressure = .critical
       } else if event?.contains(.warning) == true {
         self.memoryPressure = .warning
+      } else if event?.contains(.normal) == true {
+        self.memoryPressure = .normal
       }
     }
 
@@ -208,7 +215,7 @@ private enum CacheInstanceManager {
 
   static func shared<Key: Hashable, Value>() -> LazyLoadCache<Key, Value> {
     let key = "\(Key.self)-\(Value.self)"
-    return self.queue.sync {
+    return self.queue.sync(flags: .barrier) {
       if let instance = _instances[key] as? LazyLoadCache<Key, Value> {
         return instance
       }
@@ -335,7 +342,7 @@ private class CacheDelegate: NSObject {
     // Log evictions for debugging
     if let obj {
       os_log(
-        "Cache evicted object: %{public}@", log: OSLog.default, type: .debug,
+        "Cache evicted object: %{private}@", log: OSLog.default, type: .debug,
         String(describing: obj))
     }
   }
@@ -445,7 +452,7 @@ class ImageCache {
       #endif
     } catch {
       os_log(
-        "Failed to load image from network: %{public}@", log: OSLog.default, type: .error,
+        "Failed to load image from network: %{private}@", log: OSLog.default, type: .error,
         error.localizedDescription)
     }
 
@@ -540,13 +547,13 @@ class PerformanceTracker: ObservableObject {
 
   func track<T>(_ operation: String, block: () throws -> T) rethrows -> T {
     let signpostID = OSSignpostID(log: signpostLog)
-    os_signpost(.begin, log: signpostLog, name: "Operation", signpostID: signpostID, "%{public} started", operation)
+    os_signpost(.begin, log: signpostLog, name: "Operation", signpostID: signpostID, "%{private}@ started", operation)
 
     let startTime = CFAbsoluteTimeGetCurrent()
     let result = try block()
     let timeElapsed = CFAbsoluteTimeGetCurrent() - startTime
 
-    os_signpost(.end, log: signpostLog, name: "Operation", signpostID: signpostID, "%{public} completed in %.3fs", operation, timeElapsed)
+    os_signpost(.end, log: signpostLog, name: "Operation", signpostID: signpostID, "%{private}@ completed in %.3fs", operation, timeElapsed)
 
     DispatchQueue.main.async {
       self.metrics[operation] = timeElapsed
@@ -557,13 +564,13 @@ class PerformanceTracker: ObservableObject {
 
   func trackAsync<T>(_ operation: String, block: () async throws -> T) async rethrows -> T {
     let signpostID = OSSignpostID(log: signpostLog)
-    os_signpost(.begin, log: signpostLog, name: "AsyncOperation", signpostID: signpostID, "%{public} started", operation)
+    os_signpost(.begin, log: signpostLog, name: "AsyncOperation", signpostID: signpostID, "%{private}@ started", operation)
 
     let startTime = CFAbsoluteTimeGetCurrent()
     let result = try await block()
     let timeElapsed = CFAbsoluteTimeGetCurrent() - startTime
 
-    os_signpost(.end, log: signpostLog, name: "AsyncOperation", signpostID: signpostID, "%{public} completed in %.3fs", operation, timeElapsed)
+    os_signpost(.end, log: signpostLog, name: "AsyncOperation", signpostID: signpostID, "%{private}@ completed in %.3fs", operation, timeElapsed)
 
     DispatchQueue.main.async {
       self.metrics[operation] = timeElapsed
@@ -605,13 +612,15 @@ class PerformanceTracker: ObservableObject {
     )
 
     if result == KERN_SUCCESS, let cpuInfoArray = cpuInfo {
-      var totalTicks: UInt32 = 0
-      var totalIdle: UInt32 = 0
+      var totalTicks: UInt64 = 0
+      var totalIdle: UInt64 = 0
 
       for i in 0..<Int(numCpuUInfo) {
         let cpuLoad = cpuInfoArray.advanced(by: Int(CPU_STATE_MAX) * i)
-        totalTicks += UInt32(cpuLoad[Int(CPU_STATE_USER)]) + UInt32(cpuLoad[Int(CPU_STATE_SYSTEM)]) + UInt32(cpuLoad[Int(CPU_STATE_IDLE)])
-        totalIdle += UInt32(cpuLoad[Int(CPU_STATE_IDLE)])
+        for state in 0..<Int(CPU_STATE_MAX) {
+          totalTicks += UInt64(UInt32(bitPattern: cpuLoad[state]))
+        }
+        totalIdle += UInt64(UInt32(bitPattern: cpuLoad[Int(CPU_STATE_IDLE)]))
       }
 
       let usage = totalTicks > 0 ? Double(totalTicks - totalIdle) / Double(totalTicks) : 0.0

@@ -9,37 +9,20 @@ import SwiftUI
 // DisplayMode is defined in UserDefaultsManager.swift
 
 struct PsychologicalStatesView: View {
-  @StateObject private var stateModel = StateModel()
+  @ObservedObject private var stateModel = AppDependencies.shared.stateModel
   @Environment(\.appDependencies) private var dependencies: AppDependencies
   @State private var searchText = ""
   @State private var selectedParameter = "All"
   @AppStorage("statesDisplayMode") private var displayMode: DisplayMode = .list
   @AppStorage("showParameterSummary") private var showParameterSummary: Bool = true
-  @AppStorage("enableLiveSearch") private var enableLiveSearch: Bool = true
   @AppStorage("showSearchHints") private var showSearchHints: Bool = true
-  @AppStorage("lazyLoading") private var lazyLoading: Bool = true
-  @AppStorage("cacheSearchResults") private var cacheSearchResults: Bool = true
-  @AppStorage("autoRefreshStates") private var autoRefreshStates: Bool = false
-
-  @State private var refreshTimer: Timer?
-  @State private var lastRefreshTime = Date()
-
   private var searchService: StateSearchService {
     self.dependencies.getStateSearchService()
   }
 
-  /// Refresh interval in seconds when auto-refresh is enabled
-  private let refreshInterval: TimeInterval = 30.0
-
   private let parameters = [
     "All", "Illustrative reactivity", "Illustrative information prioritisation", "Illustrative attention", "Illustrative body-signal attention"
   ]
-  private let gradient = LinearGradient(
-    gradient: Gradient(colors: [.blue, .purple]),
-    startPoint: .topLeading,
-    endPoint: .bottomTrailing
-  )
-
   private var filteredStates: [PsychologicalState] {
     var result = self.stateModel.states
 
@@ -49,15 +32,8 @@ struct PsychologicalStatesView: View {
       result = self.searchService.search(query: sanitizedSearchText, in: result)
     }
 
-    if let key = parameterKey(for: selectedParameter), selectedParameter != "All" {
-      result.sort { state1, state2 in
-        let val1 = self.extractNumericValue(from: self.getValue(for: state1, key: key))
-        let val2 = self.extractNumericValue(from: self.getValue(for: state2, key: key))
-        return val1 > val2
-      }
-    } else {
-      result.sort { $0.name < $1.name }
-    }
+    // A selected field changes the displayed column, not a ranking across unlike units.
+    result.sort { $0.name < $1.name }
 
     return result
   }
@@ -74,14 +50,6 @@ struct PsychologicalStatesView: View {
     case "somaticBias": .workspacePurple
     default: .thresholdBlue
     }
-  }
-
-  private func formattedParameterValue(_ value: String, for key: String) -> String {
-    let numValue = self.extractNumericValue(from: value)
-    if key == "threshold" || key == "somaticBias" {
-      return String(format: "%.2f", numValue)
-    }
-    return value
   }
 
   var body: some View {
@@ -104,54 +72,12 @@ struct PsychologicalStatesView: View {
     .onChange(of: self.selectedParameter) {
       self.showParameterSummary = self.selectedParameter != "All"
     }
-    .onAppear {
-      self.setupRefreshTimer()
-    }
-    .onDisappear {
-      self.invalidateRefreshTimer()
-    }
-    .onChange(of: self.autoRefreshStates) { _, newValue in
-      if newValue {
-        self.setupRefreshTimer()
-      } else {
-        self.invalidateRefreshTimer()
-      }
-    }
-  }
-
-  /// Sets up the refresh timer for auto-refresh functionality
-  private func setupRefreshTimer() {
-    guard self.autoRefreshStates else { return }
-
-    // Invalidate any existing timer first
-    self.invalidateRefreshTimer()
-
-    // Create new timer that fires every refreshInterval seconds
-    self.refreshTimer = Timer.scheduledTimer(withTimeInterval: self.refreshInterval, repeats: true) { _ in
-      Task { @MainActor in
-        await self.refreshStateData()
-      }
-    }
-  }
-
-  /// Invalidates the refresh timer
-  private func invalidateRefreshTimer() {
-    self.refreshTimer?.invalidate()
-    self.refreshTimer = nil
-  }
-
-  /// Performs the actual data refresh
-  private func refreshStateData() async {
-    // Update the last refresh time
-    self.lastRefreshTime = Date()
-
-    // Trigger a refresh by recreating the state model or calling its refresh method
-    // Since StateModel is an ObservableObject, we can trigger an update
-    await self.stateModel.refreshIfNeeded()
   }
 
   private var mainContent: some View {
     VStack(spacing: 0) {
+      Text(ScientificProvenance.illustrationNotice)
+        .font(.caption).foregroundStyle(.secondary).padding()
       self.searchAndFilterBar
       self.contentArea
     }
@@ -198,11 +124,6 @@ struct PsychologicalStatesView: View {
     )
   }
 
-  @ViewBuilder
-  private var searchHintsOverlay: some View {
-    // Removed because we now use dynamic TextField placeholders to prevent text overlapping
-  }
-
   private var displayModeToggle: some View {
     Picker("Display Mode", selection: self.$displayMode) {
       ForEach(DisplayMode.allCases) { mode in
@@ -216,14 +137,14 @@ struct PsychologicalStatesView: View {
 
   private var filterMenu: some View {
     Menu {
-      Picker("Sort by", selection: self.$selectedParameter) {
+      Picker("Show field", selection: self.$selectedParameter) {
         ForEach(self.parameters, id: \.self) { param in
           Label(param, systemImage: self.iconName(for: self.parameterKey(for: param)))
             .tag(param)
         }
       }
     } label: {
-      Label("Sort", systemImage: "line.3.horizontal.decrease.circle")
+      Label("Show field", systemImage: "line.3.horizontal.decrease.circle")
         .padding(8)
         .background(Color.thresholdBlue.opacity(0.1))
         .cornerRadius(APGIRadius.standard)
@@ -235,7 +156,7 @@ struct PsychologicalStatesView: View {
   private var parameterSummaryView: some View {
     if self.showParameterSummary, self.selectedParameterKey != nil {
       HStack {
-        Text("Showing by: ").font(APGITypography.micro).foregroundColor(.inactiveSlate)
+        Text("Show").font(APGITypography.micro).foregroundColor(.inactiveSlate)
         self.parameterFilterButtons
         Spacer()
         Button(
@@ -256,7 +177,7 @@ struct PsychologicalStatesView: View {
   private var parameterFilterButtons: some View {
     HStack(spacing: 16) {
       ForEach(["predictionError", "precision", "threshold", "somaticBias"], id: \.self) { key in
-        if let paramName = parameterName(for: key) {
+        if let paramName = parameterDisplayName(for: key) {
           self.parameterFilterButton(key: key, paramName: paramName)
         }
       }
@@ -268,7 +189,7 @@ struct PsychologicalStatesView: View {
       Circle()
         .fill(self.colorForParameter(key).opacity(0.7))
         .frame(width: 10, height: 10)
-      Text(paramName.prefix(1))
+      Text(self.shortLabel(for: key))
         .font(APGITypography.micro)
         .foregroundColor(.primary)
     }
@@ -280,10 +201,10 @@ struct PsychologicalStatesView: View {
     )
     .cornerRadius(12)
     .accessibleTap(
-      action: { self.selectedParameter = self.parameterFullName(for: key) ?? "All" },
+      action: { self.selectedParameter = paramName },
       accessibilityLabel: "Select \(self.parameterDisplayName(for: key) ?? "All") parameter",
       accessibilityHint:
-        "Filters states by \(self.parameterDisplayName(for: key) ?? "All") parameter"
+        "Show \(self.parameterDisplayName(for: key) ?? "All") parameter"
     )
   }
 
@@ -365,7 +286,7 @@ struct PsychologicalStatesView: View {
       ) {
         ForEach(self.filteredStates, id: \.id) { state in
           NavigationLink(destination: StateDetailView(state: state)) {
-            InteractiveCard(action: {}, content: {
+            StandardCard(content: {
               VStack(spacing: 12) {
                 // State icon/emoji
                 ZStack {
@@ -388,13 +309,13 @@ struct PsychologicalStatesView: View {
                 // Parameter value if filtered
                 if let key = selectedParameterKey, key != "All" {
                   VStack(spacing: 4) {
-                    Text(self.parameterDisplayName(for: key)?.prefix(1) ?? "")
+                    Text(self.shortLabel(for: key))
                       .font(APGITypography.micro.bold())
                       .frame(width: 24, height: 24)
                       .background(Color.neuromodGreen.opacity(0.2))
                       .foregroundColor(.neuromodGreen)
 
-                    Text(self.formattedParameterValue(self.getValue(for: state, key: key), for: key))
+                    Text(self.getValue(for: state, key: key))
                       .font(APGITypography.mono)
                       .foregroundColor(self.colorForParameter(key))
                   }
@@ -417,11 +338,9 @@ struct PsychologicalStatesView: View {
 
   private func parameterRow(state: PsychologicalState, key: String) -> some View {
     let value = self.getValue(for: state, key: key)
-    _ = self.extractNumericValue(from: value)  // Extract numeric value for potential future use
-
     return HStack(spacing: 8) {
       // Parameter indicator
-      Text(key.prefix(1).uppercased())
+      Text(self.shortLabel(for: key))
         .font(.caption2.bold())
         .frame(width: 20, height: 20, alignment: .center)
         .background(self.colorForParameter(key).opacity(0.2))
@@ -437,7 +356,7 @@ struct PsychologicalStatesView: View {
 
       // Value with visual indicator
       HStack(spacing: 4) {
-        Text(self.formattedParameterValue(value, for: key))
+        Text(value)
           .font(.caption.monospaced())
           .foregroundColor(self.colorForParameter(key))
 
@@ -480,27 +399,17 @@ struct PsychologicalStatesView: View {
     }
   }
 
-  private func parameterFullName(for key: String) -> String? {
+  private func shortLabel(for key: String) -> String {
     switch key {
-    case "predictionError": return "Illustrative reactivity"
-    case "precision": return "Illustrative information prioritisation"
-    case "threshold": return "Illustrative attention"
-    case "somaticBias": return "Illustrative body-signal attention"
-    default: return nil
+    case "predictionError": "R"
+    case "precision": "P"
+    case "threshold": "A"
+    case "somaticBias": "B"
+    default: ""
     }
   }
 
   private func parameterDisplayName(for key: String) -> String? {
-    switch key {
-    case "predictionError": "Illustrative reactivity"
-    case "precision": "Illustrative information prioritisation"
-    case "threshold": "Illustrative attention"
-    case "somaticBias": "Illustrative body-signal attention"
-    default: nil
-    }
-  }
-
-  private func parameterName(for key: String) -> String? {
     switch key {
     case "predictionError": "Illustrative reactivity"
     case "precision": "Illustrative information prioritisation"
@@ -531,19 +440,8 @@ struct PsychologicalStatesView: View {
   }
 
   private func colorForState(_ state: PsychologicalState) -> Color {
-    // This is a simple hash-based color generation
-    // You might want to replace this with a more sophisticated approach
-    let hash = abs(state.name.hashValue)
     let colors: [Color] = [.blue, .green, .orange, .purple, .pink, .teal]
-    return colors[hash % colors.count]
-  }
-
-  private func extractNumericValue(from string: String) -> Double {
-    // Create a character set that includes numbers and decimal point
-    let allowedChars = CharacterSet(charactersIn: "0123456789.")
-    let filtered = string.unicodeScalars.filter { allowedChars.contains($0) }
-    let filteredString = String(String.UnicodeScalarView(filtered))
-    return Double(filteredString) ?? 0
+    return colors[Int(state.id.magnitude % UInt(colors.count))]
   }
 
   private func resetFilters() {

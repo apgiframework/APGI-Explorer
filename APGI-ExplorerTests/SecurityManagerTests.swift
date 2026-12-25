@@ -9,13 +9,26 @@ final class SecurityManagerTests: XCTestCase {
 
   override func setUp() async throws {
     try await super.setUp()
-    self.securityManager = SecurityManager.shared
-    try await self.securityManager.clearAllSecureData()
+    self.securityManager = SecurityManager(keychain: KeychainManager(service: "ExplorerTests.\(UUID().uuidString)"))
   }
 
   override func tearDown() async throws {
     try await self.securityManager.clearAllSecureData()
     try await super.tearDown()
+  }
+
+  func testKeychainProfileRoundTripUsesAnIsolatedContext() async throws {
+    let profile = QuizProfile(id: UUID(), name: "Round trip", dateCreated: Date(),
+                              dateModified: Date(), results: ["epsilon": 50])
+    let storage = PersistenceController(inMemory: true)
+    let source = ProfileEntity(context: storage.container.viewContext)
+    try source.update(from: profile)
+    source.profileType = "Example"
+    try await securityManager.storeUserProfile(source)
+    let result = try await securityManager.retrieveUserProfile()
+    XCTAssertEqual(result?.id, profile.id)
+    XCTAssertEqual(try result?.toQuizProfile().results, profile.results)
+    XCTAssertNil(result?.managedObjectContext)
   }
 
   func testStoreAndRetrieveSessionToken() async throws {
@@ -124,19 +137,13 @@ final class SecurityManagerTests: XCTestCase {
     XCTAssertNil(retrievedSettings)
   }
 
-  func testPerformanceOfSecurityOperations() {
-    measure {
-      Task {
-        do {
-          for i in 0..<50 {
-            try await self.securityManager.storeSessionToken("token_\(i)")
-            _ = try await self.securityManager.retrieveSessionToken()
-          }
-          try await self.securityManager.clearAllSecureData()
-        } catch {
-          XCTFail("Performance test failed: \(error)")
-        }
-      }
+  func testRepeatedSessionTokenUpdates() async throws {
+    // Await each operation before teardown. Measuring a Task launch misses the Keychain work.
+    for index in 0..<50 {
+      let token = "token_\(index)"
+      try await self.securityManager.storeSessionToken(token)
+      let saved = try await self.securityManager.retrieveSessionToken()
+      XCTAssertEqual(saved, token)
     }
   }
 }

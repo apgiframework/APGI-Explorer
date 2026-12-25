@@ -9,7 +9,7 @@ on:
       version:
         description: 'Version to release'
         required: true
-        default: '1.0.0'
+        default: '1.2'
       release_type:
         description: 'Release type'
         required: true
@@ -24,6 +24,22 @@ permissions:
   contents: read
 
 jobs:
+  ssot-conformance:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+      - uses: actions/download-artifact@v5
+        with:
+          name: APGI-Explorer-${{ needs.build.outputs.version }}
+      - name: Require SSOT controls and human release decisions for this exact candidate
+        run: python3 scripts/check_ssot_compliance.py --release
+
   test:
     runs-on: macos-latest
     permissions:
@@ -83,7 +99,19 @@ jobs:
   build:
     needs: [test, security-scan]
     runs-on: macos-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
+      - name: Derive artifact version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          version="${INPUT_VERSION#v}"
+          [[ "$version" =~ ^[0-9]+([.][0-9]+)*([-+][a-zA-Z0-9.-]+)?$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+
       - name: Checkout code
         uses: actions/checkout@v5
 
@@ -119,8 +147,15 @@ jobs:
             -configuration Release \
             -derivedDataPath DerivedData \
             -archivePath DerivedData/APGI-Explorer.xcarchive \
+            MARKETING_VERSION="$RELEASE_VERSION" \
             CODE_SIGN_IDENTITY="Apple Distribution" \
             PROVISIONING_PROFILE_SPECIFIER="APGI_Explorer_Mac_App_Store"
+
+      - name: Verify archived app version
+        run: |
+          app_info="DerivedData/APGI-Explorer.xcarchive/Products/Applications/APGI-Explorer.app/Contents/Info.plist"
+          app_version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app_info")
+          test "$app_version" = "$RELEASE_VERSION"
 
       - name: Export app
         run: |
@@ -135,7 +170,7 @@ jobs:
           hdiutil create -volname "APGI Explorer" \
                        -srcfolder DerivedData/Export/APGI-Explorer.app \
                        -ov -format UDZO \
-                       APGI-Explorer-${{ github.event.inputs.version || '1.0.0' }}.dmg
+                       "APGI-Explorer-$RELEASE_VERSION.dmg"
 
       - name: Notarize app
         if: github.event_name == 'push'
@@ -149,19 +184,19 @@ jobs:
             --apple-id "$APPLE_ID" \
             --password "$APPLE_ID_PASSWORD" \
             --team-id "$TEAM_ID" \
-            --file APGI-Explorer-${{ github.event.inputs.version || '1.0.0' }}.dmg \
+            "APGI-Explorer-$RELEASE_VERSION.dmg" \
             --wait
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v5
         with:
-          name: APGI-Explorer-${{ github.event.inputs.version || '1.0.0' }}
+          name: APGI-Explorer-${{ steps.version.outputs.version }}
           path: |
-            APGI-Explorer-${{ github.event.inputs.version || '1.0.0' }}.dmg
+            APGI-Explorer-${{ steps.version.outputs.version }}.dmg
             DerivedData/Logs/*.xcresult
 
   create-release:
-    needs: build
+    needs: [build, ssot-conformance]
     runs-on: macos-latest
     if: github.event_name == 'push'
     permissions:
@@ -170,12 +205,12 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v5
         with:
-          name: APGI-Explorer-${{ github.event.inputs.version || '1.0.0' }}
+          name: APGI-Explorer-${{ needs.build.outputs.version }}
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          files: APGI-Explorer-${{ github.event.inputs.version || '1.0.0' }}.dmg
+          files: APGI-Explorer-${{ needs.build.outputs.version }}.dmg
           draft: false
           prerelease: ${{ github.event.inputs.release_type != 'release' }}
           generate_release_notes: true
@@ -183,26 +218,30 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   deploy-app-store:
-    needs: build
+    needs: [build, ssot-conformance]
     runs-on: macos-latest
     if: github.event.inputs.release_type == 'release'
     steps:
       - name: Download build artifacts
         uses: actions/download-artifact@v5
         with:
-          name: APGI-Explorer-${{ github.event.inputs.version || '1.0.0' }}
+          name: APGI-Explorer-${{ needs.build.outputs.version }}
 
       - name: Deploy to App Store Connect
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_ID_PASSWORD: ${{ secrets.APPLE_ID_PASSWORD }}
+          TEAM_ID: ${{ secrets.TEAM_ID }}
         run: |
           xcrun altool --upload-app \
             --type osx \
             --file DerivedData/Export/APGI-Explorer.app \
-            --username "${{ secrets.APPLE_ID }}" \
-            --password "${{ secrets.APPLE_ID_PASSWORD }}" \
-            --asc-provider "${{ secrets.TEAM_ID }}"
+            --username "$APPLE_ID" \
+            --password "$APPLE_ID_PASSWORD" \
+            --asc-provider "$TEAM_ID"
 
   notify:
-    needs: [create-release, deploy-app-store]
+    needs: [build, create-release, deploy-app-store]
     runs-on: macos-latest
     if: always()
     steps:
@@ -210,7 +249,7 @@ jobs:
         if: needs.create-release.result == 'success'
         run: |
           echo "✅ Release created successfully!"
-          echo "Version: ${{ github.event.inputs.version || '1.0.0' }}"
+          echo "Version: ${{ needs.build.outputs.version }}"
           echo "Release type: ${{ github.event.inputs.release_type }}"
 
       - name: Notify failure
