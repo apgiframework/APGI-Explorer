@@ -209,34 +209,6 @@ The iOS target has four settings categories. macOS adds two more.
 - **Redirects refused**: API sessions reject HTTP redirects so credentials cannot be forwarded elsewhere
 - **Secret scanning**: Checksum-pinned Gitleaks runs in CI with redacted output
 
-## Research Mode, API & Verification
-
-Research mode and all five StoreKit products remain **disabled**. Paid products require both the remote Boolean `validation_results` and explicit approval compiled into the build (`ExplorerBuildApproval`, false). Research requires the build approval (false) **and** a server flag that also needs a configured study and battery and approved consent texts.
-
-The research workflow is implemented and tested in the portable Core: it verifies the server item bank against a pinned hash, validates four-purpose consent texts, enrols, records answers in a durable outbox, uploads in order with exponential backoff, deletes local copies only after a `server_verified` acknowledgement, and shows only allow-listed scores. Tokens use a separate device-local Keychain store. The SwiftUI screens exist but have not been compiled or exercised in a native build. No personal or legacy data can enter a research upload path. See [the verification summary](docs/SSOT_RELEASE.md) for evidence, coverage and what remains.
-
-### Build and verify
-
-```sh
-python3 scripts/generate_api_client.py --check
-(cd scripts && python3 -m unittest test_api_generation test_language_policy)
-python3 scripts/check_explorer_contracts.py
-GITLEAKS="$(scripts/install_gitleaks.sh /tmp/gitleaks)" python3 scripts/test_secret_scan.py
-swift test        # portable core only; does not build the macOS app
-xcodebuild test -project APGI-Explorer.xcodeproj -scheme APGI-Explorer \
-  -destination 'platform=macOS' -derivedDataPath DerivedData \
-  CODE_SIGNING_ALLOWED=NO
-```
-
-`contracts/openapi-v1.json` is the deployed API snapshot fetched on October 27, 2026. `scripts/generate_api_client.py` reproducibly generates a catalog of **all 121 HTTP operations** in it: method, route, parameters, body requirement, authentication and successful status codes. Requests and responses are lossless JSON values; this is a transport catalog, not a strongly typed schema SDK. Authentication is an explicit argument. `contracts/explorer-research-v1.json` is an extract of the Explorer research operations from `apgi-api` and is generated into a separate catalog. Refresh snapshots deliberately and regenerate when the server contract changes. `APGI-Explorer/Core` holds the Foundation-only code that Xcode compiles into the app and `Package.swift` builds on Linux.
-
-### Documentation
-
-- **API Documentation**: The OpenAPI contract at https://api.apgiframework.com/openapi.json, pinned in `contracts/`
-- **User Guide**: Onboarding inside the app; no separate guide yet
-- **Developer Guide**: This README and `docs/`
-- **Research Papers**: No published validation papers; the instrument is exploratory
-
 ## APGI SSOT v1.2
 
 - **Specification:** the APGI Single Source of Truth (SSOT) v1.2, published in the [APGI v1.2 archive](https://doi.org/10.5281/zenodo.25024109).
