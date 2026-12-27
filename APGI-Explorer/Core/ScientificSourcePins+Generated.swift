@@ -5,5 +5,5 @@ nonisolated enum ScientificSourcePins {
   static let ssotSHA256 = "e6ba466abb8c281e801862d502a12ec81b066660f769b1cc5458bc7aa7e10c7b"
   static let questionnaireSHA256 = "7b90b563d64fc9596ad7badea0b3e8743178aaf489b9ff375f693cefe435b574"
   static let scoringSHA256 = "743cbea9d1b9e9f9a665a5de505cfaf68abbe23454056d3f7644547cdfdb9e2b"
-  static let sourceTreeSHA256 = "5a1bb8feccb6694cea396051a6e9b112644fa31abc30ab7c6650b9ed0dd36852"
+  static let sourceTreeSHA256 = "976da3a651593d7aa6123e0630fe6b38aea194546f41749c153b2d06062b6a3f"
 }

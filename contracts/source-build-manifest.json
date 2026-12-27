@@ -1,6 +1,6 @@
 {
   "schema": "explorer-source-build/1",
-  "source_tree_sha256": "5a1bb8feccb6694cea396051a6e9b112644fa31abc30ab7c6650b9ed0dd36852",
+  "source_tree_sha256": "976da3a651593d7aa6123e0630fe6b38aea194546f41749c153b2d06062b6a3f",
   "files": [
     {
       "path": ".gitattributes",
@@ -812,7 +812,11 @@
     },
     {
       "path": "LICENSE",
-      "sha256": "2e110f536b90c075da91d15450a02b25deab7cfd360dd2e57be69a80a98895fe"
+      "sha256": "2ecb3a4fd10a5fbc3653c7823d7433d51bba77f11f3d2234416587614b30bea2"
+    },
+    {
+      "path": "NOTICE.md",
+      "sha256": "1774df2f53a6e4a8e20f89d967f1e050cbff21c30407de3aca89dfc71c193a82"
     },
     {
       "path": "Package.swift",
@@ -820,7 +824,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "d80421ff268db65f427e1c87310c441a40e3aeb3c1a06896acd268e3c49248d5"
+      "sha256": "ce5463bb68175ebe7c69abcebf17f6b60a9d4a52068d6b170b017e2c479b5636"
     },
     {
       "path": "Tests/ExplorerCoreTests/CatalogTests.swift",

@@ -2,7 +2,7 @@
 
 **APGI Explorer** is an iOS and macOS self-report questionnaire app that helps users reflect on how they describe their own cognitive and emotional processing styles, using the APGI framework's vocabulary.
 
-[App overview](#application-purpose) · [Install on macOS](#install-and-register-a-macos-app-locally) · [Assessment](#core-assessment-system) · [Architecture](#technical-architecture) · [Privacy](#privacy--data-security) · [Build and verify](#build-and-verify) · [Export](#data-management--export) · [SSOT v1.2](#apgi-ssot-v12) · [License](#license--legal)
+[App overview](#application-purpose) · [Assessment](#core-assessment-system) · [Architecture](#key-components) · [Privacy](#privacy--data-security) · [Export](#data-management--export) · [SSOT v1.2](#apgi-ssot-v12) · [License](#license--legal)
 
 ## How this repo relates to the other APGI repositories
 
@@ -174,9 +174,9 @@ Answer values, changes, sequence numbers and monotonic latencies are stored in l
 
 ### Settings Categories
 
-The iOS target has four settings categories. macOS adds two more.
+On iOS, Settings has three categories: Appearance, Charts and Privacy. macOS adds General, Export & Backup and Notifications.
 
-1. **General** offers the API connection check and, on macOS, tooltips. Research stays hidden in this build.
+1. **General** on macOS turns tooltips on or off. Research stays hidden in this build.
 2. **Appearance** sets the theme and font size.
 3. **Charts** remembers the comparison mode and controls the radar grid in Compare and Results.
 4. **Privacy** controls local crash reports and questionnaire data deletion. On macOS it also offers personal data export.
