@@ -19,7 +19,7 @@
 
 ![APGI Profile: the results screen shows an exploratory grouping and four descriptive score labels on a radar chart](docs/images/profile-results.png)
 
-*The results screen. Summaries describe the answers you gave; they are exploratory, have not been validated as measures of cognitive or psychological traits, and are not a diagnosis.*
+*The results screen. Summaries describe the answers users gave; they are exploratory, have not been validated as measures of cognitive or psychological traits, and are not a diagnosis.*
 
 ## Application Purpose
 
@@ -144,7 +144,7 @@ The interface shows no personality-style names, strengths, challenges or per-gro
 
 ## User Interface & Experience
 
-The app uses a TabView with 5 main sections:
+The app has 5 main sections:
 
 1. **Quiz** (`QuizView`): start or resume the questionnaire
 2. **States** (`PsychologicalStatesView`): interactive state exploration
@@ -221,8 +221,6 @@ Answer values, changes, sequence numbers and monotonic latencies are stored in l
 - **Import/Export**: Settings backup and restore
 - **Data Privacy**: All data stored locally. There is no separate app-level encryption layer; at-rest protection relies on the macOS sandbox and FileVault.
 
-## Settings & Customization
-
 ### Settings Categories
 
 The iOS target has four settings categories. macOS adds two more.
@@ -281,171 +279,12 @@ xcodebuild test -project APGI-Explorer.xcodeproj -scheme APGI-Explorer \
 
 `contracts/openapi-v1.json` is the deployed API snapshot fetched on October 27, 2026. `scripts/generate_api_client.py` reproducibly generates a catalog of **all 121 HTTP operations** in it: method, route, parameters, body requirement, authentication and successful status codes. Requests and responses are lossless JSON values; this is a transport catalog, not a strongly typed schema SDK. Authentication is an explicit argument. `contracts/explorer-research-v1.json` is an extract of the Explorer research operations from `apgi-api` and is generated into a separate catalog. Refresh snapshots deliberately and regenerate when the server contract changes. `APGI-Explorer/Core` holds the Foundation-only code that Xcode compiles into the app and `Package.swift` builds on Linux.
 
-App Store publication, product delisting, branch protection, and retiring the previous hosting account require account-side changes; editing this repository does not perform them.
-
-### Export Formats
-
-| Format | Extension | Use Case | Features | Status |
-| -------- | ----------- | ---------- | ---------- | ---------- |
-| JSON | .json | Data interchange | Metadata, versioning | Implemented |
-| CSV | .csv | Spreadsheet analysis | Tabular format | Implemented |
-| PDF | .pdf | Reports & sharing | Charts, formatted report | Implemented |
-| SPSS | .sav | Statistical analysis | Variable labels | Not implemented (rejects export) |
-| Stata | .dta | Econometric analysis | Panel data | Not implemented (rejects export) |
-| R Script | .R | Statistical computing | R data frame source with descriptions | Implemented as source text |
-| Excel | .xlsx | Business analysis | Single worksheet | macOS only |
-| APA Report | .pdf | Academic papers | APA-style layout | Implemented |
-| MLA Report | .pdf | Academic papers | MLA-style layout | Implemented |
-| BibTeX | .bib | Academic writing | Bibliography management | Implemented |
-| EndNote | .enw | Research management | Citation software | Implemented |
-| XML | .xml | Data exchange | Structured, escaped | Implemented |
-| PNG | .png | Visual sharing | Chart image | macOS only |
-
-## Deployment & Distribution
-
-### Distribution Channels
-
-- **Mac App Store**: Intended channel; metadata exists, but nothing has been published from this repository. Submission and delisting happen in App Store Connect.
-- **Direct Download**: A notarized DMG, not yet produced or verified (see [macOS direct download](#macos-direct-download))
-- **TestFlight**: The intended route for iOS test builds; not configured here
-- **Custom Build**: Organizations can build from source
-
-### Deliverables by platform
-
-- **macOS direct download:** a `.dmg` holding `APGI-Explorer.app` and an Applications shortcut, signed with Developer ID, notarized and stapled.
-- **Mac App Store:** a build uploaded to App Store Connect. A notarized DMG is not accepted there.
-- **iOS:** an `.ipa` for TestFlight, the App Store, or managed or ad hoc distribution. iOS apps are never delivered in a DMG.
-
-Before publishing any of them, complete the approvals and checks in [the release summary](docs/SSOT_RELEASE.md).
-
-### macOS direct download
-
-The steps below have not yet been run end to end for this project. Do not substitute the checked-in `exportOptions.plist`, `build_and_notarize.sh` or release workflow: they sign with the Mac App Store certificate and profile, which cannot produce a notarized DMG.
-
-You need Xcode, a Developer ID Application certificate in your Keychain, and a stored notarization login. Create the login once; the command prompts for the details. Never commit certificates or credentials.
-
-```sh
-xcrun notarytool store-credentials "APGI_NOTARY"
-```
-
-1. Save this as `exportOptions-developer-id.plist`:
-
-   ```xml
-   <?xml version="1.0" encoding="UTF-8"?>
-   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-   <plist version="1.0">
-   <dict>
-       <key>method</key>
-       <string>developer-id</string>
-       <key>teamID</key>
-       <string>939E3R72F7</string>
-       <key>signingStyle</key>
-       <string>automatic</string>
-   </dict>
-   </plist>
-   ```
-
-2. Archive, export, and check the signature and entitlements:
-
-   ```sh
-   xcodebuild archive -project APGI-Explorer.xcodeproj -scheme APGI-Explorer \
-     -configuration Release -destination 'generic/platform=macOS' \
-     -archivePath build/macOS/APGI-Explorer.xcarchive
-   xcodebuild -exportArchive -archivePath build/macOS/APGI-Explorer.xcarchive \
-     -exportPath build/macOS/export \
-     -exportOptionsPlist exportOptions-developer-id.plist
-   python3 scripts/verify_app_entitlements.py build/macOS/export/APGI-Explorer.app
-   ```
-
-3. Stage the app beside an Applications shortcut, then create and sign the DMG. Start with an empty `build/macOS/dmg-root`:
-
-   ```sh
-   mkdir -p build/macOS/dmg-root
-   ditto build/macOS/export/APGI-Explorer.app build/macOS/dmg-root/APGI-Explorer.app
-   ln -s /Applications build/macOS/dmg-root/Applications
-   hdiutil create -volname "APGI Explorer" -srcfolder build/macOS/dmg-root \
-     -format UDZO build/macOS/APGI-Explorer.dmg
-   codesign --sign "Developer ID Application" --timestamp build/macOS/APGI-Explorer.dmg
-   ```
-
-4. Notarize the DMG. Continue only if the status is `Accepted`:
-
-   ```sh
-   xcrun notarytool submit build/macOS/APGI-Explorer.dmg \
-     --keychain-profile "APGI_NOTARY" --wait
-   ```
-
-5. Staple and validate it, then record the checksum:
-
-   ```sh
-   xcrun stapler staple build/macOS/APGI-Explorer.dmg
-   xcrun stapler validate build/macOS/APGI-Explorer.dmg
-   spctl --assess --type open --context context:primary-signature --verbose=2 \
-     build/macOS/APGI-Explorer.dmg
-   shasum -a 256 build/macOS/APGI-Explorer.dmg
-   ```
-
-6. Download the DMG on a clean Mac, install from it and open the app. Then publish the DMG, its checksum and release notes.
-
-### Mac App Store
-
-1. In Xcode, archive for macOS, then choose **Distribute App** → **App Store Connect** in Organizer
-2. Declare data use in **App Store Connect > App Privacy**
-3. Comply with **App Store Review Guidelines** for health/psychological apps
-
-### iOS
-
-An iOS release is not ready. The app target lists iOS as a supported platform, but these points need a decision or a fix first:
-
-- `APGI-Explorer/AppStoreMetadata.json` lists Mac as the only supported device.
-- The target device family is iPhone only, although the icon set includes iPad sizes.
-- The iOS build uses the macOS `Info.plist`. The separate `APGI-Explorer-iOS` folder does not belong to any Xcode target.
-
-Once the app runs on a current iPhone simulator and a device, archive it:
-
-```sh
-xcodebuild archive -project APGI-Explorer.xcodeproj -scheme APGI-Explorer \
-  -configuration Release -destination 'generic/platform=iOS' \
-  -archivePath build/iOS/APGI-Explorer.xcarchive
-```
-
-Then use Organizer, or an iOS-specific export options file with the `app-store-connect` method, to send the build to TestFlight or the App Store.
-
-### Security & Privacy of Distribution
-
-- **Local Storage**: Data is stored locally by default
-- **Encryption**: No app-level encryption layer; macOS sandbox and FileVault apply
-- **Keychain Integration**: Used for credentials; research credentials are device-local only
-- **Privacy Compliance**: No GDPR or CCPA certification is claimed
-- **Analytics**: Disabled in this build. The local event logger transmits no data.
-- **Open Source**: Application code is MIT licensed under `LICENSE`; pinned scientific text and records are CC BY 4.0 under `NOTICE.md`. Private answers and personal exports carry no public license.
-
-### Update Mechanism
-
-- **Sparkle Framework**: **Not used.** Updates come through the Mac App Store or a newly notarized build.
-- **Delta Updates**: Not implemented
-- **Rollback Support**: Not implemented
-- **Update Validation**: Code signing and notarization verify releases; there is no separate update-signature scheme
-
-## Additional Resources
-
 ### Documentation
 
 - **API Documentation**: The OpenAPI contract at https://api.apgiframework.com/openapi.json, pinned in `contracts/`
 - **User Guide**: Onboarding inside the app; no separate guide yet
 - **Developer Guide**: This README and `docs/`
 - **Research Papers**: No published validation papers; the instrument is exploratory
-
-### Support & Community
-
-- **GitHub Issues**: Bug reports and feature requests
-- **Community channels**: none exist (no Discord server, academic forum or newsletter)
-
-### Related Projects
-
-- **apgi-api**: The REST API this client talks to (https://github.com/apgiframework/apgi-api)
-- **APGI-Mobile**, **APGI-Cloud**: Planned names; no repositories exist for them today
-- **Other APGI repositories**: see [How this repo relates to the other APGI repositories](#how-this-repo-relates-to-the-other-apgi-repositories)
 
 ## APGI SSOT v1.2
 
