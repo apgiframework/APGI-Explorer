@@ -34,52 +34,6 @@ APGI-Explorer implements an **exploratory self-report questionnaire**. It is not
 
 Personal mode uses the 35 bundled questions and stays local. `APGIScorer` is the local instrument scoring key. Items 7 and 9 are nominal choices and do not contribute to numeric averages. All 35 valid item responses are required for a result.
 
-The app requests public release metadata from **https://api.apgiframework.com/v1/meta** on launch. Requests contain no questionnaire answers or participant credentials. Network and HTTP errors do not interrupt personal mode. API metadata does not enable paid products or research participation in this release; no API status or manual connection-check control is shown in Settings.
-
-- Website: https://apgiframework.com
-- API: https://api.apgiframework.com
-- Source: https://github.com/apgiframework/APGI-Explorer
-- Analysis mode: `exploratory`, excluded from norms
-
-### Install and register a macOS app locally
-
-macOS has no separate registration step. Once the app is in an Applications folder and you open it, LaunchServices records it, and Finder, Spotlight and `open -a` can find it. The current project targets macOS 27.0 or later.
-
-**From a DMG.** Open the DMG, drag `APGI-Explorer.app` onto the Applications shortcut, eject the DMG, then open the app from Applications. No DMG has been published from this repository yet.
-
-**From a `.app` you trust.** If an older copy is installed, quit it and move it to the Trash first; copying over it can leave old files behind and break the signature. Then copy, check and open the new one:
-
-```sh
-ditto "$HOME/Downloads/APGI-Explorer.app" "$HOME/Applications/APGI-Explorer.app"
-codesign --verify --deep --strict --verbose=2 "$HOME/Applications/APGI-Explorer.app"
-open "$HOME/Applications/APGI-Explorer.app"
-```
-
-**From source.** This builds an ad hoc signed copy for your own Mac. It needs Xcode but no Apple Developer account, and it is not suitable for sharing:
-
-```sh
-xcodebuild build -project APGI-Explorer.xcodeproj -scheme APGI-Explorer \
-  -configuration Release -destination 'platform=macOS' \
-  -derivedDataPath build/LocalInstall \
-  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
-ditto build/LocalInstall/Build/Products/Release/APGI-Explorer.app \
-  "$HOME/Applications/APGI-Explorer.app"
-open "$HOME/Applications/APGI-Explorer.app"
-```
-
-If Finder or `open -a` still cannot find the app, register it explicitly:
-
-```sh
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
-  -f "$HOME/Applications/APGI-Explorer.app"
-```
-
-Registration does not bypass Gatekeeper. If macOS blocks a downloaded copy, get a notarized build or build from source.
-
-Do not install the `APGI-Explorer.app` checked into the repository root. It is an old version 1.0 debug build with a different bundle identifier, not a release.
-
-The iOS app cannot be installed this way; see [iOS](#ios).
-
 ## Core Assessment System
 
 ### APGI Parameters
@@ -116,8 +70,6 @@ The app places answers in one of 8 exploratory groupings. Each is described only
 
 The interface shows no personality-style names, strengths, challenges or per-grouping color descriptions; the personality names remain only as internal identifiers.
 
-## Technical Architecture
-
 ### Key Components
 
 - **APGIScorer** (in `Core/`): Instrument scoring key returning `Result<APGIProfile, ScoringError>`; equal-weight item means, no reliability weighting
@@ -129,7 +81,6 @@ The interface shows no personality-style names, strengths, challenges or per-gro
 - **ResearchExportManager**: Export system listing 13 formats (see [Data Management & Export](#data-management--export) for which are implemented)
 - **AdvancedAnalyticsManager**: Local analytics helpers; it makes no forecasts
 - **AccessibilityManager**: Accessibility support and monitoring
-- **ScreenshotAutomation**: Debug-only macOS prototype (see `Screenshots.md`)
 - **ContextualHelpManager**: In-app contextual help
 - **PerformanceManager**: Performance monitoring
 - **SecurityManager**: Keychain-backed storage of small secrets and values; it does not add an encryption layer to Core Data
