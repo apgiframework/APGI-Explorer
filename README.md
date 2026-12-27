@@ -1,51 +1,32 @@
 # APGI Explorer
 
-A macOS self-report questionnaire app that helps users reflect on how they describe their own cognitive and emotional processing styles, using the APGI framework's vocabulary. Built with SwiftUI for macOS.
+**APGI Explorer** is an iOS and macOS self-report questionnaire app that helps users reflect on how they describe their own cognitive and emotional processing styles, using the APGI framework's vocabulary.
 
-![Your APGI Profile: the results screen shows an exploratory grouping and four descriptive score labels on a radar chart](docs/images/profile-results.png)
+[App overview](#app-overview) · [Assessment](#core-assessment-system) · [Architecture](#technical-architecture) · [Privacy](#privacy--data-security) · [Build and verify](#build-and-verify) · [Export](#data-management--export) · [SSOT v1.2](#apgi-ssot-v12) · [License](#license--legal)
+
+## How this repo relates to the other APGI repositories
+
+- **[apgi-framework](https://github.com/apgiframework/apgi-framework):** the companion code for the four APGI papers, including their figure and simulation scripts.
+- **[apgi-implementation](https://github.com/apgiframework/apgi-implementation):** the reference implementation of the APGI v1.2 core, with the computation engine and the identifiability and recovery gates.
+- **[apgi-lean](https://github.com/apgiframework/apgi-lean):** the registry, the Lean proofs and the verification routines.
+- **[apgi-validation](https://github.com/apgiframework/apgi-validation):** the application layer: the registered protocol bundle, the validation and falsification protocols and the K-gate pipeline.
+- **[apgi-api](https://github.com/apgiframework/apgi-api):** the hosted REST API at `api.apgiframework.com` for the research pilot: consent, battery ingestion, scoring and norms.
+- **[apgi-system](https://github.com/apgiframework/apgi-system):** the testing, simulation and analysis platform, with a desktop GUI, a REST API server and a Python API.
+- **[apgi-research](https://github.com/apgiframework/apgi-research):** the desktop platform for paradigm simulations and human-supervised parameter tuning.
+- **[apgi-hardware](https://github.com/apgiframework/apgi-hardware):** the v1.2 core on an Arduino UNO Q, with hardware-in-the-loop apps and a verification bench.
+- **[APGI-Appendix](https://github.com/apgiframework/APGI-Appendix):** an iOS and macOS reference and learning app with a glossary, a bibliography and an illustrative simulator.
+- **APGI-Explorer (this repository):** an iOS and macOS self-report questionnaire app.
+
+![APGI Profile: the results screen shows an exploratory grouping and four descriptive score labels on a radar chart](docs/images/profile-results.png)
 
 *The results screen. Summaries describe the answers you gave; they are exploratory, have not been validated as measures of cognitive or psychological traits, and are not a diagnosis.*
 
-> **Reading this document.** Every section below keeps the points of the original overview, but each is stated as the code does it today. Where an original point describes something that is not built, it says so ("not implemented", "planned") rather than being dropped.
-
-## Contents
-
-1. [App Overview](#1-app-overview)
-2. [Core Assessment System](#2-core-assessment-system)
-3. [Technical Architecture](#3-technical-architecture)
-4. [User Interface & Experience](#4-user-interface--experience)
-5. [Platform-Specific Features (macOS)](#5-platform-specific-features-macos)
-6. [Data Management & Export](#6-data-management--export)
-7. [Settings & Customization](#7-settings--customization)
-8. [Privacy & Data Security](#8-privacy--data-security)
-9. [Research Mode, API & Verification](#9-research-mode-api--verification)
-10. [Testing & Quality Assurance](#10-testing--quality-assurance)
-11. [Development & Build Configuration](#11-development--build-configuration)
-12. [API Reference & Documentation](#12-api-reference--documentation)
-13. [Deployment & Distribution](#13-deployment--distribution)
-14. [Contributing & Support](#14-contributing--support)
-15. [License & Legal](#15-license--legal)
-16. [Roadmap & Future Development](#16-roadmap--future-development)
-17. [Additional Resources](#17-additional-resources)
-
----
-
-## 1. App Overview
-
-### Application Identity
-
-- **App Name**: APGI-Explorer
-- **Bundle Identifier**: `com.lesoto.APGI-Explorer`
-- **Platform**: The shared SwiftUI app target supports macOS 27.0, iOS 27.0 and the iOS simulator. Distribution verification is pending.
-- **Architecture**: Built with Xcode's standard architectures. A verified universal (arm64 + x86_64) distribution build has not been produced by CI.
-- **Version Status**: Version 1.2 (build 2), an **exploratory personal release**. Research mode and all paid products are disabled in this build.
-
-### Core Purpose
+## Application Purpose
 
 APGI-Explorer implements an **exploratory self-report questionnaire**. It is not a validated psychological measure, a diagnostic instrument, a scientific model, or a source of population norms. It:
 
 - Administers a 35-question questionnaire (a fixed item set; items are not selected adaptively)
-- Summarises answers on four described groups (internal symbols ε, π, θₜ, β) plus three further item groups
+- summarizes answers on four described groups (internal symbols ε, π, θₜ, β) plus three further item groups
 - Places answers in one of 8 exploratory groupings, each with a descriptive name
 - Provides interactive visualization and state exploration
 - Generates reports and descriptive summaries of your own answers
@@ -58,20 +39,16 @@ The app requests public release metadata from **https://api.apgiframework.com/v1
 - Website: https://apgiframework.com
 - API: https://api.apgiframework.com
 - Source: https://github.com/apgiframework/APGI-Explorer
-- Support: https://github.com/apgiframework/APGI-Explorer/issues
-- Local instrument: `apgi-explorer-35`
 - Analysis mode: `exploratory`, excluded from norms
 
----
-
-## 2. Core Assessment System
+## Core Assessment System
 
 ### APGI Parameters
 
-The app summarises answers on four described groups. The Greek symbols are internal identifiers; the app shows descriptive labels.
+The app summarizes answers on four described groups. The Greek symbols are internal identifiers; the app shows descriptive labels.
 
 1. **ε, shown as "Reported reactivity to the unexpected"**: how strongly you report reacting to unexpected events and changes
-2. **π, shown as "Reported information prioritisation"**: how you report prioritising different sources of information
+2. **π, shown as "Reported information prioritization"**: how you report prioritizing different sources of information
 3. **θₜ, shown as "Reported attentional threshold"**: how you report your attentional focus and awareness
 4. **β, shown as "Reported body-signal attention"**: how much attention you report giving to bodily signals
 
@@ -83,7 +60,7 @@ These are descriptions of answers, not measurements of traits. The original cons
 - **Equal-weight scoring**: each group is the mean of its ordinal items on a 12.5, 37.5, 62.5, 87.5 display scale. There is no reliability weighting, no invented confidence interval, and no cross-group adjustment; changing one group's answers leaves the others unchanged.
 - **Real-time progress tracking** with visual feedback during the questionnaire (no score is shown while answering)
 - **Response validation**: unknown question IDs, responses outside 1–4 and incomplete item sets produce an explicit invalid result rather than a number
-- **No confidence score**: the earlier "confidence scoring" of response patterns was removed because it was not supported by evidence
+- **No confidence score**: response patterns carry no confidence score, because none is supported by evidence
 
 ### Profile Types
 
@@ -98,19 +75,9 @@ The app places answers in one of 8 exploratory groupings. Each is described only
 7. **Information and attention focus** (`cognitiveArchitect`)
 8. **Reactivity and interaction** (`dynamicResponder`)
 
-The earlier personality-style names, strengths, challenges and per-grouping colour descriptions were removed from the interface; the personality names remain only as internal identifiers.
+The interface shows no personality-style names, strengths, challenges or per-grouping color descriptions; the personality names remain only as internal identifiers.
 
----
-
-## 3. Technical Architecture
-
-### SwiftUI Framework & Architecture
-
-- **Primary Framework**: SwiftUI for declarative UI
-- **Data Persistence**: Core Data with lightweight migration (the current model version adds the research `PendingEvent` outbox entity; the original version is unchanged)
-- **State Management**: ObservableObject, @StateObject, @EnvironmentObject
-- **Navigation**: TabView with five dedicated views
-- **Window Management**: Multi-window support with minimum size constraints
+## Technical Architecture
 
 ### Key Components
 
@@ -120,75 +87,23 @@ The earlier personality-style names, strengths, challenges and per-grouping colo
 - **ThemeManager**: Theming with debounced changes
 - **FileStorageManager**: Backup and export of profiles
 - **WindowManager**: Window management with minimum sizes
-- **ResearchExportManager**: Export system listing 13 formats (see section 6 for which are implemented)
-- **AdvancedAnalyticsManager**: Local analytics helpers; the earlier unvalidated forecasts were removed
+- **ResearchExportManager**: Export system listing 13 formats (see [Data Management & Export](#data-management--export) for which are implemented)
+- **AdvancedAnalyticsManager**: Local analytics helpers; it makes no forecasts
 - **AccessibilityManager**: Accessibility support and monitoring
 - **ScreenshotAutomation**: Debug-only macOS prototype (see `Screenshots.md`)
 - **ContextualHelpManager**: In-app contextual help
 - **PerformanceManager**: Performance monitoring
 - **SecurityManager**: Keychain-backed storage of small secrets and values; it does not add an encryption layer to Core Data
-- **CloudSyncManager**: **Not implemented.** There is no cloud synchronisation or cloud backup in this app.
+- **CloudSyncManager**: **Not implemented.** There is no cloud synchronization or cloud backup in this app.
 - **Core (portable module)**: Foundation-only code compiled into the app and built separately by `Package.swift` for CI: API operation catalog and transport, canonical hashing, the research outbox, upload coordinator, credentials, and the research workflow. All research code is disabled in this build.
-
-### Recent Technical Improvements
-
-- **Window Management System**: Minimum size constraints for all window types
-- **Animation Framework**: Transitions with timing functions
-- **Theme Optimization**: Debouncing and animation contexts
-- **Performance Enhancements**: Reduced visual artifacts
-- **Contract and CI hardening**: Generated API catalog covering all 121 pinned operations, centralised score labels, language-policy checks, pinned secret scanning
-
-### Data Models
-
+- **Contract and CI hardening**: Generated API catalog covering all 121 pinned operations, centralized score labels, language-policy checks, pinned secret scanning
 - **ProfileEntity**: Core Data model for user profiles with score values
 - **QuizSession**: Tracks assessment progress and responses (per-item value, previous value, sequence and monotonic latency)
 - **PendingEvent**: Research upload outbox entity (inactive while research is disabled)
 - **PsychologicalState**: roughly 50 illustrative states with metadata
-- **ExportModels**: Export format definitions (JSON, CSV, PDF, PNG and others; see section 6)
+- **ExportModels**: Export format definitions (JSON, CSV, PDF, PNG and others; see [Data Management & Export](#data-management--export))
 
-### Project Structure
-
-```text
-APGI-Explorer/                      # repository root
-├── APGI-Explorer/                  # app target sources
-│   ├── APGI_ExplorerApp.swift      # App entry point
-│   ├── MainTabView.swift           # Primary navigation
-│   ├── ContentView.swift, QuizView.swift, ResultsView.swift, IntroView.swift
-│   ├── PsychologicalStatesView.swift, PsychologicalStatesVisualizationView.swift
-│   ├── ProfileComparisonView.swift, SettingsView.swift, ExportView.swift
-│   ├── ProfileManager.swift, FileStorageManager.swift, QuizModel.swift
-│   ├── AccessibilityManager.swift, AdvancedAnalyticsManager.swift, ContextualHelpManager.swift
-│   ├── CrashReportingManager.swift, PerformanceManager.swift, ThemeManager.swift, WindowManager.swift
-│   ├── Screenshot*.swift           # Screenshot automation
-│   ├── Core/                       # Portable, Foundation-only code (APGIScorer, APGIProfile, transport, outbox, research workflow); also built by Package.swift
-│   ├── Model/                      # Core Data classes (ProfileEntity, QuizSession)
-│   ├── Services/                   # KeychainManager, SecurityManager, StoreManager, SpotlightManager,
-│   │   │                           #   LocalizationManager, NotificationManager, ResearchExportManager,
-│   │   │                           #   APGIAPIClient, ExplorerAPIStatus
-│   │   └── Research/               # Core Data outbox store, Keychain stores, research model and views
-│   ├── SettingsViews/              # General, Appearance, Charts and Privacy settings
-│   ├── APGIExplorer.xcdatamodeld/  # Core Data model (two versions)
-│   ├── Assets.xcassets/
-│   ├── Info.plist, PrivacyInfo.xcprivacy, APGI-Explorer.entitlements
-├── APGI-ExplorerTests/             # XCTest target (unit, contract and native research tests)
-├── APGI-ExplorerUITests/           # UI test target; CI builds it and runs it informationally
-├── APGI-Explorer-iOS/              # iOS app entry and privacy manifest (not a shipping target)
-├── Tests/ExplorerCoreTests/        # Portable Swift tests run by `swift test`
-├── Package.swift                   # Builds the portable Core on Linux for CI
-├── contracts/                      # Pinned OpenAPI snapshots, identifiers, instrument pin, release hashes
-├── scripts/                        # API generator, contract gates, language policy, secret scan
-├── fastlane/Fastfile               # Build automation
-├── docs/                           # Audit, runtime verification, compatibility entry, images
-└── .github/workflows/              # ci.yml, swift.yml, nightly.yml, release.yml
-```
-
-Localization: `LocalizationManager` is present, but there are no translated `.lproj` resources in this repository. Store metadata and interface text are English.
-
----
-
-## 4. User Interface & Experience
-
-### Main Navigation Structure
+## User Interface & Experience
 
 The app uses a TabView with 5 main sections:
 
@@ -198,15 +113,12 @@ The app uses a TabView with 5 main sections:
 4. **Compare** (`ProfileComparisonView`): profile comparison tools
 5. **Settings** (`SettingsView`): app configuration
 
-### Key Views & Features
+### Features
 
 - **QuizView**: Interactive assessment with progress tracking and handoff support (Handoff carries a session ID only)
 - **ResultsView**: Profile results with descriptive summaries and a radar chart (see the image above)
 - **EnhancedProfileChart**: Radar charts with customization options
 - **OnboardingView**: Interactive tutorial with transitions
-
-### UI/UX Enhancements
-
 - **Responsive Window Management**: Default sizes are 1000×700 for the main and comparison windows and 1200×800 for the state explorer. Settings has a 720×560 minimum.
 - **Smooth Animations**: Transitions with opacity and scale effects
 - **Theme System**: Theme switching with animations and debouncing
@@ -217,18 +129,7 @@ The app uses a TabView with 5 main sections:
 - **Adaptive Layout System**: Responsive layout for various window sizes
 - **Loading Overlays**: Loading states and transitions
 
-### Accessibility & UX
-
-- VoiceOver labels on the main interactive views; a full accessibility audit has not been run
-- Dynamic Type support for scalable text
-- Keyboard navigation with shortcuts
-- Dark mode support with system integration
-- Responsive design for various window sizes
-- WCAG 2.1 AA is a goal, not a verified claim
-
----
-
-## 5. Platform-Specific Features (macOS)
+## Platform-Specific Features (macOS)
 
 ### Native macOS Integration
 
@@ -250,9 +151,7 @@ The app uses a TabView with 5 main sections:
 - **Services Menu**: **Not implemented.**
 - **Spotlight Integration**: **Intentionally removed.** Scores are never indexed in Spotlight, and any legacy entries written by older versions are purged at launch.
 
----
-
-## 6. Data Management & Export
+## Data Management & Export
 
 ### Core Data Integration
 
@@ -274,7 +173,7 @@ Answer values, changes, sequence numbers and monotonic latencies are stored in l
 - **Bibliography Formats**: BibTeX and EndNote citation formats
 - **XML**: Structured data exchange format with escaped content
 - **Export Manager**: One export system listing 13 formats
-- **Research-Grade Outputs**: Descriptive, self-report-labelled exports. They carry the instrument ID and the exploratory, excluded-from-norms status.
+- **Research-Grade Outputs**: Descriptive, self-report-labeled exports. They carry the instrument ID and the exploratory, excluded-from-norms status.
 
 ### Backup System
 
@@ -283,13 +182,11 @@ Answer values, changes, sequence numbers and monotonic latencies are stored in l
 - **Import/Export**: Settings backup and restore
 - **Data Privacy**: All data stored locally. There is no separate app-level encryption layer; at-rest protection relies on the macOS sandbox and FileVault.
 
----
-
-## 7. Settings & Customization
+## Settings & Customization
 
 ### Settings Categories
 
-The iPhone app has four settings categories. macOS adds two more.
+The iOS target has four settings categories. macOS adds two more.
 
 1. **General** offers the API connection check and, on macOS, tooltips. Research stays hidden in this build.
 2. **Appearance** sets the theme and font size.
@@ -298,9 +195,7 @@ The iPhone app has four settings categories. macOS adds two more.
 5. **Export & Backup** on macOS handles manual and scheduled backups and backup import.
 6. **Notifications** on macOS controls notification permission and automatic backup failure alerts.
 
----
-
-## 8. Privacy & Data Security
+## Privacy & Data Security
 
 ### Data Collection Principles
 
@@ -326,13 +221,11 @@ The iPhone app has four settings categories. macOS adds two more.
 - **Redirects refused**: API sessions reject HTTP redirects so credentials cannot be forwarded elsewhere
 - **Secret scanning**: Checksum-pinned Gitleaks runs in CI with redacted output
 
----
-
-## 9. Research Mode, API & Verification
+## Research Mode, API & Verification
 
 Research mode and all five StoreKit products remain **disabled**. Paid products require both the remote Boolean `validation_results` and explicit approval compiled into the build (`ExplorerBuildApproval`, false). Research requires the build approval (false) **and** a server flag that also needs a configured study and battery and approved consent texts.
 
-The research workflow is implemented and tested in the portable Core: it verifies the server item bank against a pinned hash, validates four-purpose consent texts, enrols, records answers in a durable outbox, uploads in order with exponential backoff, deletes local copies only after a `server_verified` acknowledgement, and shows only allow-listed scores. Tokens use a separate device-local Keychain store. The SwiftUI screens exist but have not been compiled or exercised in a native build. No personal or legacy data can enter a research upload path. See [the audit](docs/EXPLORER_AUDIT.md) for evidence, acceptance coverage and what remains.
+The research workflow is implemented and tested in the portable Core: it verifies the server item bank against a pinned hash, validates four-purpose consent texts, enrols, records answers in a durable outbox, uploads in order with exponential backoff, deletes local copies only after a `server_verified` acknowledgement, and shows only allow-listed scores. Tokens use a separate device-local Keychain store. The SwiftUI screens exist but have not been compiled or exercised in a native build. No personal or legacy data can enter a research upload path. See [the verification summary](docs/SSOT_RELEASE.md) for evidence, coverage and what remains.
 
 ### Build and verify
 
@@ -349,106 +242,7 @@ xcodebuild test -project APGI-Explorer.xcodeproj -scheme APGI-Explorer \
 
 `contracts/openapi-v1.json` is the deployed API snapshot fetched on October 27, 2026. `scripts/generate_api_client.py` reproducibly generates a catalog of **all 121 HTTP operations** in it: method, route, parameters, body requirement, authentication and successful status codes. Requests and responses are lossless JSON values; this is a transport catalog, not a strongly typed schema SDK. Authentication is an explicit argument. `contracts/explorer-research-v1.json` is an extract of the Explorer research operations from `apgi-api` and is generated into a separate catalog. Refresh snapshots deliberately and regenerate when the server contract changes. `APGI-Explorer/Core` holds the Foundation-only code that Xcode compiles into the app and `Package.swift` builds on Linux.
 
-App Store publication, product delisting, branch protection, and retiring the former personal-account hosting require account-side changes; editing this repository does not perform them.
-
----
-
-## 10. Testing & Quality Assurance
-
-### Test Suite
-
-- **Unit Tests**: Core functionality tests in the `APGI-ExplorerTests` XCTest target; coverage is reported by CI
-- **UI Tests**: `APGI-ExplorerUITests` is a registered target; CI builds it and runs it as an informational check.
-- **Export Tests**: Export format validation, including rejection of unimplemented writers
-- **Accessibility Tests**: Accessibility manager tests; no full compliance audit
-- **Performance Tests**: Performance test cases exist; no response-time threshold is enforced
-- **Security Tests**: Keychain and security manager tests, plus secret-scan regression tests
-- **Integration Tests**: Contract gates, portable workflow tests (including offline and lost-acknowledgement upload against an in-memory API simulation), and native Core Data and Keychain tests that must be run on macOS
-
-### Test Categories
-
-1. **Core Assessment Tests**: Scorer invalid-input, completeness and subscale-independence tests
-2. **Data Management Tests**: Core Data persistence and migration (native)
-3. **Export Functionality Tests**: Export formats and edge cases
-4. **UI/UX Tests**: Source present, not run in CI
-5. **Performance Tests**: Test cases present
-6. **Security Tests**: Keychain, credentials and secret scanning
-
-### Quality Metrics
-
-- **Code Coverage**: Collected in CI from the run's result bundle; no release threshold is currently enforced
-- **Performance**: A response-time target is a goal, not a measured result
-- **Accessibility**: WCAG 2.1 AA is a goal, not a verified claim
-- **Security**: No third-party dependencies; credential scanning runs in CI. A dependency-vulnerability scan is not needed while there are no dependencies.
-
----
-
-## 11. Development & Build Configuration
-
-### Build Requirements
-
-- **Xcode**: Xcode with a macOS 27.0 SDK or later (CI uses the latest stable Xcode)
-- **macOS Target**: 27.0 minimum deployment target for the app
-- **Swift Version**: The app target builds in Swift 5 language mode; the portable package needs Swift 6.2 (swift-tools-version 6.2)
-- **Architecture**: Xcode standard architectures
-- **Frameworks**: SwiftUI, Core Data, PDFKit, Charts, CoreSpotlight (purge only), AppKit, StoreKit (gated off). Earlier references to TabularData do not apply; it is not imported.
-
-### Development Tools
-
-- **SwiftFormat**: Configuration in `.swiftformat`
-- **SwiftLint**: Configuration in `.swiftlint.yml`
-- **Fastlane**: `fastlane/Fastfile`
-- **GitHub Actions**: `ci.yml`, `swift.yml`, `nightly.yml`, `release.yml`
-- **Screenshot Automation**: Debug-only prototype (see `Screenshots.md`)
-
-### Build Configuration
-
-- **Debug**: Logging, debug symbols and testing features
-- **Release**: Optimized builds with hardened runtime and sandbox
-- **Enterprise**: Not provided as a separate configuration
-- **App Store**: Metadata in `AppStoreMetadata.json`; no App Store release has been published from this repository
-
-### Dependencies
-
-- **System Frameworks**: SwiftUI, Core Data, PDFKit, Charts, AppKit, StoreKit
-- **Third-party**: None. The portable Core uses its own SHA-256 instead of an external crypto package.
-- **Testing**: XCTest, plus Python unit tests for the generator, language policy and secret scan
-- **Automation**: Screenshot and testing automation tools
-- **Architecture**: Xcode standard architectures
-
----
-
-## 12. API Reference & Documentation
-
-### Core Classes
-
-#### APGIScorer
-
-```swift
-// Local instrument scoring key; returns an explicit invalid result instead of a number
-let scorer = APGIScorer()
-switch scorer.calculateRobustScore(answers: answers) {   // answers: [Int: Int], items 1...35, values 1...4
-case .success(let profile): print(profile.epsilon)
-case .failure(let error): print(error)                    // .incomplete, .unknownItems, .invalidResponse
-}
-```
-
-#### ProfileManager
-
-```swift
-// Profile management
-let manager = ProfileManager()
-await manager.loadProfiles()
-let url = try manager.exportProfile(profile)
-```
-
-#### ResearchExportManager
-
-```swift
-// Export functionality (SPSS and Stata throw; they are not implemented)
-let exportManager = ResearchExportManager.shared
-let data = try exportManager.exportProfile(profileExport, format: .csv)
-```
+App Store publication, product delisting, branch protection, and retiring the previous hosting account require account-side changes; editing this repository does not perform them.
 
 ### Export Formats
 
@@ -468,9 +262,7 @@ let data = try exportManager.exportProfile(profileExport, format: .csv)
 | XML | .xml | Data exchange | Structured, escaped | Implemented |
 | PNG | .png | Visual sharing | Chart image | macOS only |
 
----
-
-## 13. Deployment & Distribution
+## Deployment & Distribution
 
 ### Distribution Channels
 
@@ -491,7 +283,7 @@ The checked-in export options contain a placeholder team ID and a Mac App Store
 profile. Decide the signing and distribution channel before using the release
 scripts. Verify the exact candidate, including its signature, effective
 permissions, checksum and human approvals, as described in
-[the release review](docs/SSOT_RELEASE_REVIEW.md).
+[the release summary](docs/SSOT_RELEASE.md).
 
 ### Security & Privacy of Distribution
 
@@ -509,43 +301,66 @@ permissions, checksum and human approvals, as described in
 - **Rollback Support**: Not implemented
 - **Update Validation**: Code signing and notarization verify releases; there is no separate update-signature scheme
 
----
+## Additional Resources
 
-## 14. Contributing & Support
+### Documentation
 
-### Development Guidelines
+- **API Documentation**: The OpenAPI contract at https://api.apgiframework.com/openapi.json, pinned in `contracts/`
+- **User Guide**: Onboarding inside the app; no separate guide yet
+- **Developer Guide**: This README and `docs/`
+- **Research Papers**: No published validation papers; the instrument is exploratory
 
-- **Code Style**: SwiftFormat and SwiftLint configuration is provided
-- **Testing**: CI contract gates, portable tests and macOS tests should pass for new features
-- **Documentation**: Public APIs should be documented
-- **Accessibility**: WCAG 2.1 AA is the target
-- **Performance**: A response-time target is a goal
+### Support & Community
 
-### Contributing Process
+- **GitHub Issues**: Bug reports and feature requests
+- **Community channels**: none exist (no Discord server, academic forum or newsletter)
 
-1. **Fork** the repository
-2. **Create** a feature branch from `main`
-3. **Implement** changes with tests
-4. **Run** the full test suite and linting (see section 9)
-5. **Resolve PR conflicts** (if GitHub reports recurring conflicts) with:
-   `./scripts/resolve_pr_conflicts.sh origin/main`
-6. **Submit** a pull request with a detailed description
-7. **Review** process with automated checks
+### Related Projects
 
-### Merge Conflict Help
+- **apgi-api**: The REST API this client talks to (https://github.com/apgiframework/apgi-api)
+- **APGI-Mobile**, **APGI-Cloud**: Planned names; no repositories exist for them today
+- **Other APGI repositories**: see [How this relates to the other APGI repositories](#how-this-relates-to-the-other-apgi-repositories)
 
-- Step-by-step conflict resolution guide: `docs/MERGE_CONFLICT_PLAYBOOK.md`
+## APGI SSOT v1.2
 
-### Support Channels
+- **Specification:** the APGI Single Source of Truth (SSOT) v1.2, published in the [APGI v1.2 archive](https://doi.org/10.5281/zenodo.25024109).
+- **Questionnaire scope:** the 35 items describe how a person reports their own processing style. No item measures an APGI parameter.
+- **Scoring and interpretation:** group scores are plain averages of answers. The symbols ε, π, θₜ and β are internal labels, not estimates of the SSOT quantities with those names.
+- **Pending validation:** no validation study, norms or reliability estimates exist. Research mode stays disabled until its approvals are recorded.
 
-- **GitHub Issues**: Bug reports and feature requests at https://github.com/apgiframework/APGI-Explorer/issues
-- **Documentation**: `docs/` (audit, runtime verification, compatibility entry) and this README
-- **Community**: No community forum has been established
-- **Academic Support**: Research collaboration enquiries can go through the project website or GitHub Issues
+### Controls and evidence
 
----
+The supplied SSOT and local apgi-lean registry snapshots are pinned under
+`contracts/ssot-v1.2`. `contracts/ssot-compliance.json` maps all 32 sections to
+Explorer's scope. This is an exploratory questionnaire, not a scientific solver
+or registered protocol. Full release compliance is **pending human review**;
+passing development checks does not close the SSOT's scientific or external gates.
+See [`docs/SSOT_RELEASE.md`](docs/SSOT_RELEASE.md) for the concrete decisions and evidence required.
 
-## 15. License & Legal
+State illustrations carry Proposed, E0 and unresolved records in
+`contracts/illustration-register.json`. Their original units stay separate in
+comparison rows. The map shows signed editorial coordinates, not a dynamical phase
+space. No population rates, physiological calibration or predictive transition
+probabilities are inferred. Additional answer groups are labeled “Change and
+recovery responses” and “Context sensitivity responses”; higher answers do not
+mean greater stability or fit. Existing stored keys and scoring remain unchanged.
+
+New profile aggregates retain source and scoring provenance through Core Data,
+backup and export. Legacy profiles remain explicitly unknown rather than being
+assigned today's version. Export writer provenance is recorded separately.
+[Privacy & Data Security](#privacy--data-security) describes local retention and deletion.
+
+```sh
+python3 scripts/check_ssot_compliance.py --write  # regenerate derived views
+python3 scripts/check_ssot_compliance.py          # development conformance controls
+python3 -m unittest discover -s scripts -p 'test_*.py'
+python3 scripts/check_ssot_compliance.py --release # requires human decisions and release artifacts
+```
+
+The release workflow blocks publication when the final command fails. Neither
+`--write` nor the developer check approves a source, claim, exclusion or release.
+
+## License & Legal
 
 ### License
 
@@ -565,88 +380,3 @@ This software is intended for exploratory and research-preparation use. It is no
 ### Medical Disclaimer
 
 This software is not a medical device and should not be used for clinical diagnosis. Always consult qualified healthcare professionals for medical decisions.
-
----
-
-## 16. Roadmap & Future Development
-
-None of the items below is started unless stated.
-
-### Upcoming Features
-
-- **iOS distribution**: Verify signing, installation and device behavior for the shared app target
-- **Web Dashboard**: Browser-based analytics and management
-- **Advanced Analytics**: Further analysis once a validation study supports it
-- **Multi-language Support**: Translated resources (none exist today)
-- **Research Integration**: Opt-in research mode (built, disabled, awaiting approved consent texts and a deployed server)
-- **API Access**: A REST API exists at https://api.apgiframework.com; wider third-party access is not planned yet
-
-### Technology Roadmap
-
-- **SwiftUI Updates**: Adopt newer framework features as the deployment target moves
-- **Core Data Cloud**: Native cloud synchronization (not implemented)
-- **Metal Rendering**: Hardware-accelerated visualizations (not started)
-- **Vision Framework**: Image and pattern recognition (not started)
-- **Core ML**: On-device machine learning (not started)
-
-### Research Collaboration
-
-- **University Partnerships**: Collaborative research opportunities
-- **Open Data Initiative**: Anonymous dataset sharing, subject to consent and approvals
-- **Clinical Validation**: Validation studies would be needed before any clinical or trait claim
-- **Cross-cultural Studies**: International adaptation and validation
-
----
-
-## 17. Additional Resources
-
-### Documentation
-
-- **API Documentation**: The OpenAPI contract at https://api.apgiframework.com/openapi.json, pinned in `contracts/`
-- **User Guide**: Onboarding inside the app; no separate guide yet
-- **Developer Guide**: This README and `docs/`
-- **Research Papers**: No published validation papers; the instrument is exploratory
-
-### Support & Community
-
-- **GitHub Issues**: Bug reports and feature requests
-- **Discord Community**: None exists
-- **Academic Forum**: None exists
-- **Newsletter**: None exists
-
-### Related Projects
-
-- **apgi-api**: The REST API this client talks to (https://github.com/apgiframework/apgi-api)
-- **APGI-Research**, **APGI-Mobile**, **APGI-Cloud**: Planned names; no repositories exist for them today
-
-## APGI SSOT v1.2 controls
-
-The supplied SSOT and local apgi-lean registry snapshots are pinned under
-`contracts/ssot-v1.2`. `contracts/ssot-compliance.json` maps all 32 sections to
-Explorer's scope. This is an exploratory questionnaire, not a scientific solver
-or registered protocol. Full release compliance is **pending human review**;
-passing development checks does not close the SSOT's scientific or external gates.
-See `docs/SSOT_RELEASE_REVIEW.md` for the concrete decisions and evidence required.
-
-State illustrations carry Proposed, E0 and unresolved records in
-`contracts/illustration-register.json`. Their original units stay separate in
-comparison rows. The map shows signed editorial coordinates, not a dynamical phase
-space. No population rates, physiological calibration or predictive transition
-probabilities are inferred. Additional answer groups are labeled “Change and
-recovery responses” and “Context sensitivity responses”; higher answers do not
-mean greater stability or fit. Existing stored keys and scoring remain unchanged.
-
-New profile aggregates retain source and scoring provenance through Core Data,
-backup and export. Legacy profiles remain explicitly unknown rather than being
-assigned today's version. Export writer provenance is recorded separately.
-`docs/DATA_RETENTION.md` describes the implemented local retention/deletion policy.
-
-```sh
-python3 scripts/check_ssot_compliance.py --write  # regenerate derived views
-python3 scripts/check_ssot_compliance.py          # development conformance controls
-python3 -m unittest discover -s scripts -p 'test_*.py'
-python3 scripts/check_ssot_compliance.py --release # requires human decisions and release artifacts
-```
-
-The release workflow blocks publication when the final command fails. Neither
-`--write` nor the developer check approves a source, claim, exclusion or release.
