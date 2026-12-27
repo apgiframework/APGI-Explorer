@@ -1,6 +1,6 @@
 {
   "schema": "explorer-source-build/1",
-  "source_tree_sha256": "7e1f7fe86d521abc096f03e7bb52f1bee082173faab56ad24152e7b942c6ee9a",
+  "source_tree_sha256": "77e13035c688a53b50fc2fc9e50e184944db0885a69413c701e2c2f3a07d2853",
   "files": [
     {
       "path": ".gitattributes",
@@ -852,7 +852,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "b4892f5146630bb9a72b4030dcb3a2ca8abe559c9b23cb66eb552303ac1cd1e4"
+      "sha256": "d80421ff268db65f427e1c87310c441a40e3aeb3c1a06896acd268e3c49248d5"
     },
     {
       "path": "Tests/ExplorerCoreTests/CatalogTests.swift",
@@ -991,7 +991,7 @@
       "sha256": "d5c3a78e29148096086aa32a56e6f25642d2512b45a41e1f9dccb40d159074a8"
     },
     {
-      "path": "docs/SSOT_RELEASE_REVIEW.md",
+      "path": "docs/SSOT_RELEASE.md",
       "sha256": "09eae73596136841e9fd18b70b80430126ec897158ab3f08a8952c75eb520e72"
     },
     {

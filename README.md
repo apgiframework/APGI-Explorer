@@ -2,7 +2,7 @@
 
 **APGI Explorer** is an iOS and macOS self-report questionnaire app that helps users reflect on how they describe their own cognitive and emotional processing styles, using the APGI framework's vocabulary.
 
-[App overview](#app-overview) · [Assessment](#core-assessment-system) · [Architecture](#technical-architecture) · [Privacy](#privacy--data-security) · [Build and verify](#build-and-verify) · [Export](#data-management--export) · [SSOT v1.2](#apgi-ssot-v12) · [License](#license--legal)
+[App overview](#application-purpose) · [Install on macOS](#install-and-register-a-macos-app-locally) · [Assessment](#core-assessment-system) · [Architecture](#technical-architecture) · [Privacy](#privacy--data-security) · [Build and verify](#build-and-verify) · [Export](#data-management--export) · [SSOT v1.2](#apgi-ssot-v12) · [License](#license--legal)
 
 ## How this repo relates to the other APGI repositories
 
@@ -40,6 +40,45 @@ The app requests public release metadata from **https://api.apgiframework.com/v1
 - API: https://api.apgiframework.com
 - Source: https://github.com/apgiframework/APGI-Explorer
 - Analysis mode: `exploratory`, excluded from norms
+
+### Install and register a macOS app locally
+
+macOS has no separate registration step. Once the app is in an Applications folder and you open it, LaunchServices records it, and Finder, Spotlight and `open -a` can find it. The current project targets macOS 27.0 or later.
+
+**From a DMG.** Open the DMG, drag `APGI-Explorer.app` onto the Applications shortcut, eject the DMG, then open the app from Applications. No DMG has been published from this repository yet.
+
+**From a `.app` you trust.** If an older copy is installed, quit it and move it to the Trash first; copying over it can leave old files behind and break the signature. Then copy, check and open the new one:
+
+```sh
+ditto "$HOME/Downloads/APGI-Explorer.app" "$HOME/Applications/APGI-Explorer.app"
+codesign --verify --deep --strict --verbose=2 "$HOME/Applications/APGI-Explorer.app"
+open "$HOME/Applications/APGI-Explorer.app"
+```
+
+**From source.** This builds an ad hoc signed copy for your own Mac. It needs Xcode but no Apple Developer account, and it is not suitable for sharing:
+
+```sh
+xcodebuild build -project APGI-Explorer.xcodeproj -scheme APGI-Explorer \
+  -configuration Release -destination 'platform=macOS' \
+  -derivedDataPath build/LocalInstall \
+  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
+ditto build/LocalInstall/Build/Products/Release/APGI-Explorer.app \
+  "$HOME/Applications/APGI-Explorer.app"
+open "$HOME/Applications/APGI-Explorer.app"
+```
+
+If Finder or `open -a` still cannot find the app, register it explicitly:
+
+```sh
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
+  -f "$HOME/Applications/APGI-Explorer.app"
+```
+
+Registration does not bypass Gatekeeper. If macOS blocks a downloaded copy, get a notarized build or build from source.
+
+Do not install the `APGI-Explorer.app` checked into the repository root. It is an old version 1.0 debug build with a different bundle identifier, not a release.
+
+The iOS app cannot be installed this way; see [iOS](#ios).
 
 ## Core Assessment System
 
@@ -267,23 +306,110 @@ App Store publication, product delisting, branch protection, and retiring the pr
 ### Distribution Channels
 
 - **Mac App Store**: Intended channel; metadata exists, but nothing has been published from this repository. Submission and delisting happen in App Store Connect.
-- **Direct Download**: Pending signing and end-to-end verification of `build_and_notarize.sh` (see below)
-- **TestFlight**: Possible through App Store Connect; not configured here
+- **Direct Download**: A notarized DMG, not yet produced or verified (see [macOS direct download](#macos-direct-download))
+- **TestFlight**: The intended route for iOS test builds; not configured here
 - **Custom Build**: Organizations can build from source
 
-### App Store Distribution
+### Deliverables by platform
 
-1. **Archive** → **Distribute App** → **App Store Connect**
+- **macOS direct download:** a `.dmg` holding `APGI-Explorer.app` and an Applications shortcut, signed with Developer ID, notarized and stapled.
+- **Mac App Store:** a build uploaded to App Store Connect. A notarized DMG is not accepted there.
+- **iOS:** an `.ipa` for TestFlight, the App Store, or managed or ad hoc distribution. iOS apps are never delivered in a DMG.
+
+Before publishing any of them, complete the approvals and checks in [the release summary](docs/SSOT_RELEASE.md).
+
+### macOS direct download
+
+The steps below have not yet been run end to end for this project. Do not substitute the checked-in `exportOptions.plist`, `build_and_notarize.sh` or release workflow: they sign with the Mac App Store certificate and profile, which cannot produce a notarized DMG.
+
+You need Xcode, a Developer ID Application certificate in your Keychain, and a stored notarization login. Create the login once; the command prompts for the details. Never commit certificates or credentials.
+
+```sh
+xcrun notarytool store-credentials "APGI_NOTARY"
+```
+
+1. Save this as `exportOptions-developer-id.plist`:
+
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+   <plist version="1.0">
+   <dict>
+       <key>method</key>
+       <string>developer-id</string>
+       <key>teamID</key>
+       <string>939E3R72F7</string>
+       <key>signingStyle</key>
+       <string>automatic</string>
+   </dict>
+   </plist>
+   ```
+
+2. Archive, export, and check the signature and entitlements:
+
+   ```sh
+   xcodebuild archive -project APGI-Explorer.xcodeproj -scheme APGI-Explorer \
+     -configuration Release -destination 'generic/platform=macOS' \
+     -archivePath build/macOS/APGI-Explorer.xcarchive
+   xcodebuild -exportArchive -archivePath build/macOS/APGI-Explorer.xcarchive \
+     -exportPath build/macOS/export \
+     -exportOptionsPlist exportOptions-developer-id.plist
+   python3 scripts/verify_app_entitlements.py build/macOS/export/APGI-Explorer.app
+   ```
+
+3. Stage the app beside an Applications shortcut, then create and sign the DMG. Start with an empty `build/macOS/dmg-root`:
+
+   ```sh
+   mkdir -p build/macOS/dmg-root
+   ditto build/macOS/export/APGI-Explorer.app build/macOS/dmg-root/APGI-Explorer.app
+   ln -s /Applications build/macOS/dmg-root/Applications
+   hdiutil create -volname "APGI Explorer" -srcfolder build/macOS/dmg-root \
+     -format UDZO build/macOS/APGI-Explorer.dmg
+   codesign --sign "Developer ID Application" --timestamp build/macOS/APGI-Explorer.dmg
+   ```
+
+4. Notarize the DMG. Continue only if the status is `Accepted`:
+
+   ```sh
+   xcrun notarytool submit build/macOS/APGI-Explorer.dmg \
+     --keychain-profile "APGI_NOTARY" --wait
+   ```
+
+5. Staple and validate it, then record the checksum:
+
+   ```sh
+   xcrun stapler staple build/macOS/APGI-Explorer.dmg
+   xcrun stapler validate build/macOS/APGI-Explorer.dmg
+   spctl --assess --type open --context context:primary-signature --verbose=2 \
+     build/macOS/APGI-Explorer.dmg
+   shasum -a 256 build/macOS/APGI-Explorer.dmg
+   ```
+
+6. Download the DMG on a clean Mac, install from it and open the app. Then publish the DMG, its checksum and release notes.
+
+### Mac App Store
+
+1. In Xcode, archive for macOS, then choose **Distribute App** → **App Store Connect** in Organizer
 2. Declare data use in **App Store Connect > App Privacy**
 3. Comply with **App Store Review Guidelines** for health/psychological apps
 
-### Direct distribution
+### iOS
 
-The checked-in export options contain a placeholder team ID and a Mac App Store
-profile. Decide the signing and distribution channel before using the release
-scripts. Verify the exact candidate, including its signature, effective
-permissions, checksum and human approvals, as described in
-[the release summary](docs/SSOT_RELEASE.md).
+An iOS release is not ready. The app target lists iOS as a supported platform, but these points need a decision or a fix first:
+
+- `APGI-Explorer/AppStoreMetadata.json` lists Mac as the only supported device.
+- The target device family is iPhone only, although the icon set includes iPad sizes.
+- The iOS build uses the macOS `Info.plist`. The separate `APGI-Explorer-iOS` folder does not belong to any Xcode target.
+
+Once the app runs on a current iPhone simulator and a device, archive it:
+
+```sh
+xcodebuild archive -project APGI-Explorer.xcodeproj -scheme APGI-Explorer \
+  -configuration Release -destination 'generic/platform=iOS' \
+  -archivePath build/iOS/APGI-Explorer.xcarchive
+```
+
+Then use Organizer, or an iOS-specific export options file with the `app-store-connect` method, to send the build to TestFlight or the App Store.
 
 ### Security & Privacy of Distribution
 
@@ -319,7 +445,7 @@ permissions, checksum and human approvals, as described in
 
 - **apgi-api**: The REST API this client talks to (https://github.com/apgiframework/apgi-api)
 - **APGI-Mobile**, **APGI-Cloud**: Planned names; no repositories exist for them today
-- **Other APGI repositories**: see [How this relates to the other APGI repositories](#how-this-relates-to-the-other-apgi-repositories)
+- **Other APGI repositories**: see [How this repo relates to the other APGI repositories](#how-this-repo-relates-to-the-other-apgi-repositories)
 
 ## APGI SSOT v1.2
 
