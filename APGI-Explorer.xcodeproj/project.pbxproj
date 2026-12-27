@@ -34,7 +34,6 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				AccentColor.colorset/Contents.json,
-				AppIcon.appiconset/Contents.json,
 				Contents.json,
 				Info.plist,
 			);

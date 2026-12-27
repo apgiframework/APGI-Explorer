@@ -1,6 +1,6 @@
 {
   "schema": "explorer-source-build/1",
-  "source_tree_sha256": "77e13035c688a53b50fc2fc9e50e184944db0885a69413c701e2c2f3a07d2853",
+  "source_tree_sha256": "5a1bb8feccb6694cea396051a6e9b112644fa31abc30ab7c6650b9ed0dd36852",
   "files": [
     {
       "path": ".gitattributes",
@@ -125,38 +125,6 @@
     {
       "path": "APGI-Explorer/AppError.swift",
       "sha256": "160a095510ee0819d670cac8eef34a3833a81fe9ce8ea1fd04d271c0402f24ea"
-    },
-    {
-      "path": "APGI-Explorer/AppIcon.appiconset/Contents.json",
-      "sha256": "b483c5717b633c15ca64385a0f64cd55ec4f1277a021f86f3e53e0ad11f5802a"
-    },
-    {
-      "path": "APGI-Explorer/AppIcon.appiconset/icon-1024.png",
-      "sha256": "f562bc50b75fab35b6dedc5e04415f29e4a38a601c006f7d0b72ce655974352a"
-    },
-    {
-      "path": "APGI-Explorer/AppIcon.appiconset/icon-128.png",
-      "sha256": "fe1b26be63449d388994adee78452a92fca5d294c66f8cf0578eb9fae4781ef8"
-    },
-    {
-      "path": "APGI-Explorer/AppIcon.appiconset/icon-16.png",
-      "sha256": "3999489cd6ccf3e062ea0dafb803fe689ea5f4fbb079bb135ea857a1a992364c"
-    },
-    {
-      "path": "APGI-Explorer/AppIcon.appiconset/icon-256.png",
-      "sha256": "94c01140b6dea2f2533d6369b74a8e77e3144b4daa0ce4556fa5448b32a7dd2c"
-    },
-    {
-      "path": "APGI-Explorer/AppIcon.appiconset/icon-32.png",
-      "sha256": "b9c7cd4223dee4e5e44d4cb6c07768e3d3f7a6c0dc6ed8ae75e8c44730f942ec"
-    },
-    {
-      "path": "APGI-Explorer/AppIcon.appiconset/icon-512.png",
-      "sha256": "9de0414c0a3dfcd1fc5844d601daaa99f5b5783191de427ad0bca3f5dbfa7877"
-    },
-    {
-      "path": "APGI-Explorer/AppIcon.appiconset/icon-64.png",
-      "sha256": "e60c2e23b1ee1cafbb20f91ac67648ae32e1df9584ab9b4bbeaba9b65ce35589"
     },
     {
       "path": "APGI-Explorer/AppNavigationActions.swift",
@@ -764,7 +732,7 @@
     },
     {
       "path": "APGI-Explorer.xcodeproj/project.pbxproj",
-      "sha256": "346cb6716418abc78d7524f481c3af36b584134fc57e6fe1fe39831beada1a6b"
+      "sha256": "69cda4474a27ed8d42033cbc83b3d57dd530e267f6c0698502bab570bebe12d0"
     },
     {
       "path": "APGI-Explorer.xcodeproj/project.xcworkspace/contents.xcworkspacedata",
