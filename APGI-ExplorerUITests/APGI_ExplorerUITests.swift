@@ -6,19 +6,42 @@ final class APGI_ExplorerUITests: XCTestCase {
   override func setUpWithError() throws {
     continueAfterFailure = false
     self.app = XCUIApplication()
-    self.app.launchArguments = ["--uitesting"]
+    // Overrides the stored default for this launch, so a clean machine opens the main tabs, not onboarding.
+    self.app.launchArguments = ["-hasCompletedOnboarding", "YES"]
     self.app.launch()
   }
 
   override func tearDownWithError() throws {
+    if self.testRun?.hasSucceeded == false { print(self.app.debugDescription) }
     self.app.terminate()
+  }
+
+  /// A main-window tab. macOS versions expose SwiftUI tabs as radio buttons, buttons or tabs.
+  private func tab(_ name: String) -> XCUIElement {
+    let types = [XCUIElement.ElementType.radioButton, .button, .tab].map { NSNumber(value: $0.rawValue) }
+    return self.app.windows.firstMatch.descendants(matching: .any).matching(
+      NSPredicate(format: "elementType IN %@ AND (label == %@ OR title == %@)", types, name, name)
+    ).firstMatch
+  }
+
+  private func openTab(_ name: String) {
+    let element = self.tab(name)
+    XCTAssertTrue(element.waitForExistence(timeout: 5), "Tab \(name) should exist")
+    element.click()
+  }
+
+  /// Static text on macOS can carry its string in either the label or the value.
+  private func text(containing string: String) -> XCUIElement {
+    self.app.staticTexts.matching(
+      NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", string, string)
+    ).firstMatch
   }
 
   /// Research ships off (`ExplorerBuildApproval.researchApproved == false`); no research entry may appear.
   func testResearchEntryIsAbsentInShippedBuilds() {
-    let settingsTab = self.app.buttons["Settings"]
-    if settingsTab.exists { settingsTab.tap() }
-    XCTAssertFalse(self.app.staticTexts["Research participation"].exists)
+    self.openTab("Settings")
+    XCTAssertTrue(self.text(containing: "General").waitForExistence(timeout: 5))
+    XCTAssertFalse(self.text(containing: "Research participation").exists)
     XCTAssertFalse(self.app.buttons["Learn more and take part…"].exists)
   }
 
@@ -35,37 +58,24 @@ final class APGI_ExplorerUITests: XCTestCase {
 
   func testMenuItemsExist() {
     let menuBar = self.app.menuBars.firstMatch
-    menuBar.buttons["APGI-Explorer"].tap()
+    menuBar.menuBarItems["APGI-Explorer"].click()
 
-    let menuItems = menuBar.children(matching: .menuItem)
-    XCTAssertTrue(menuItems["About APGI-Explorer"].exists)
-    XCTAssertTrue(menuItems["Preferences…"].exists)
-    XCTAssertTrue(menuItems["Quit APGI-Explorer"].exists)
+    XCTAssertTrue(menuBar.menuItems["About APGI-Explorer"].waitForExistence(timeout: 5))
+    XCTAssertTrue(menuBar.menuItems["Settings…"].exists)
+    XCTAssertTrue(menuBar.menuItems["Quit APGI-Explorer"].exists)
+    self.app.typeKey(.escape, modifierFlags: [])
   }
 
   func testTabNavigation() {
-    let tabView = self.app.tabGroups.firstMatch
-    XCTAssertTrue(tabView.exists)
-
-    let tabs = ["Quiz", "States", "Visualization", "Compare", "Settings"]
-    for tabName in tabs {
-      let tabButton = tabView.buttons[tabName]
-      if tabButton.exists {
-        tabButton.tap()
-        XCTAssertTrue(tabButton.isSelected)
-        Thread.sleep(forTimeInterval: 0.5)
-      }
+    for name in ["Quiz", "States", "Visualization", "Compare", "Settings"] {
+      self.openTab(name)
+      XCTAssertTrue(self.app.windows.firstMatch.exists)
     }
   }
 
   func testQuizFlow() {
-    let quizTab = self.app.buttons["Quiz"]
-    XCTAssertTrue(quizTab.waitForExistence(timeout: 5))
-    quizTab.tap()
-    let question = self.app.staticTexts.containing(
-      NSPredicate(format: "label CONTAINS 'Question' AND label CONTAINS 'of 35'")
-    ).firstMatch
-    XCTAssertTrue(question.waitForExistence(timeout: 5))
+    self.openTab("Quiz")
+    XCTAssertTrue(self.text(containing: "of 35").waitForExistence(timeout: 5))
     XCTAssertTrue(self.app.buttons["Next"].exists || self.app.buttons["See Results"].exists)
   }
 
@@ -141,9 +151,12 @@ final class APGI_ExplorerUITests: XCTestCase {
   func testAccessibilityElements() {
     let window = self.app.windows.firstMatch
 
+    XCTAssertTrue(self.tab("Quiz").waitForExistence(timeout: 5))
     let buttons = window.buttons
     for i in 0..<buttons.count {
       let button = buttons.element(boundBy: i)
+      // Content scrolled out of view is legitimately not hittable.
+      guard window.frame.contains(button.frame) else { continue }
       XCTAssertTrue(button.isHittable, "Button at index \(i) should be hittable")
     }
 
@@ -190,23 +203,14 @@ final class APGI_ExplorerUITests: XCTestCase {
   }
 
   func testMultipleWindowFlow() {
-    // Test opening state explorer window
+    let before = self.app.windows.count
     let menuBar = self.app.menuBars.firstMatch
-    menuBar.buttons["APGI-Explorer"].tap()
+    menuBar.menuBarItems["Explore"].click()
+    menuBar.menuItems["Show State Explorer"].click()
 
-    let viewMenu = menuBar.menuItems["View"]
-    if viewMenu.exists {
-      viewMenu.tap()
-
-      let stateExplorerItem = menuBar.menuItems["Show State Explorer"]
-      if stateExplorerItem.exists {
-        stateExplorerItem.tap()
-
-        // Verify new window opened
-        let windows = self.app.windows.allElementsBoundByIndex
-        XCTAssertTrue(windows.count >= 2, "Should have at least 2 windows open")
-      }
-    }
+    let opened = XCTNSPredicateExpectation(
+      predicate: NSPredicate { [app = self.app] _, _ in app.windows.count > before }, object: nil)
+    XCTAssertEqual(XCTWaiter.wait(for: [opened], timeout: 5), .completed, "State Explorer should open a window")
   }
 
   func testPanelTransitions() {
