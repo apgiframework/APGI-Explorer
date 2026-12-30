@@ -41,7 +41,9 @@ jobs:
         run: python3 scripts/check_ssot_compliance.py --release
 
   test:
-    runs-on: macos-latest
+    # The project uses Xcode 27's file format (objectVersion 110) and targets macOS 27. macos-latest
+    # is still macOS 26 with Xcode 26, which can neither open the project nor run its tests.
+    runs-on: xcode-27
     permissions:
       contents: read
       id-token: write
@@ -98,7 +100,7 @@ jobs:
 
   build:
     needs: [test, security-scan]
-    runs-on: macos-latest
+    runs-on: xcode-27
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:

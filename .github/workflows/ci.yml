@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -24,7 +25,7 @@ jobs:
         run: python3 scripts/check_ssot_compliance.py
       - name: Generator, language-policy, Core Data model and privacy-draft tests
         working-directory: scripts
-        run: python3 -m unittest test_api_generation test_language_policy test_core_data_model test_privacy_draft test_validation_profile test_ssot_compliance
+        run: python3 -m unittest test_api_generation test_language_policy test_core_data_model test_privacy_draft test_validation_profile test_ssot_compliance test_deployed_api
       - name: Shared Swift/Python upload vectors are reproducible
         run: python3 scripts/generate_swift_vectors.py --check
       - name: Current Core Data model version contains the research outbox
@@ -100,7 +101,10 @@ jobs:
 
   build-and-test:
     name: build-and-test
-    runs-on: macos-latest
+    # The project uses Xcode 27's file format (objectVersion 110) and targets macOS 27. macos-latest
+    # is still macOS 26 with Xcode 26, which can neither open the project nor run its tests.
+    runs-on: xcode-27
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
@@ -142,7 +146,7 @@ jobs:
 
   research-test-build:
     name: research-test-build
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -170,7 +174,7 @@ jobs:
 
   ui-test-target:
     name: ui-test-target
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5

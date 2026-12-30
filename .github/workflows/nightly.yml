@@ -2,7 +2,7 @@ name: Nightly Build
 
 on:
   schedule:
-    - cron: '0 2 * * *'  # Daily at 2 AM UTC
+    - cron: '17 2 * * *'  # Daily at 02:17 UTC, off the busy top of the hour
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,10 @@ permissions:
 
 jobs:
   test:
-    runs-on: macos-latest
+    # The project uses Xcode 27's file format (objectVersion 110) and targets macOS 27. macos-latest
+    # is still macOS 26 with Xcode 26, which can neither open the project nor run its tests.
+    runs-on: xcode-27
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
@@ -43,12 +46,23 @@ jobs:
           use_oidc: true
           fail_ci_if_error: false
 
+  deployed-api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+      - name: Deployed API serves the sealed research contract (read-only)
+        run: python3 scripts/check_deployed_api.py
+
   notify:
-    needs: test
-    runs-on: macos-latest
-    if: failure()
+    needs: [test, deployed-api]
+    runs-on: ubuntu-latest
+    # A job that never gets a runner ends as cancelled, which failure() does not report.
+    if: always() && (needs.test.result != 'success' || needs.deployed-api.result != 'success')
     steps:
       - name: Notify failure
         run: |
-          echo "❌ Nightly build failed!"
-          echo "Check the logs for details."
+          echo "::error::Nightly not verified. Native tests: ${{ needs.test.result }}. Deployed API: ${{ needs.deployed-api.result }}."
+          exit 1

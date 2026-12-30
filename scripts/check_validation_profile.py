@@ -80,14 +80,14 @@ def render(profile):
 
 def main(argv):
     profile = json.loads(PROFILE.read_text())
+    text = render(profile)
+    if '--write' in argv:  # Write first: the profile cites its own rendered document as evidence.
+        DOC.write_text(text)
     found = problems(profile) + required_check_problems()
     if found:
         print('\n'.join(found))
         return 1
-    text = render(profile)
-    if '--write' in argv:
-        DOC.write_text(text)
-    elif not DOC.exists() or DOC.read_text() != text:
+    if not DOC.exists() or DOC.read_text() != text:
         print('docs/VALIDATION_PROFILE.md is stale; run scripts/check_validation_profile.py --write')
         return 1
     print(f'Validation profile gates passed: {len(profile["requirements"])} requirement rows.')
