@@ -186,8 +186,7 @@ jobs:
           xcodebuild build-for-testing -project APGI-Explorer.xcodeproj -scheme APGI-ExplorerUITests
           -destination 'platform=macOS' -configuration Debug -derivedDataPath UIDerivedData
           CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
-      - name: Run the UI tests (informational; hosted runners may lack UI-automation permission)
-        continue-on-error: true
+      - name: Run the UI tests
         run: >-
           xcodebuild test-without-building -project APGI-Explorer.xcodeproj -scheme APGI-ExplorerUITests
           -destination 'platform=macOS' -configuration Debug -derivedDataPath UIDerivedData

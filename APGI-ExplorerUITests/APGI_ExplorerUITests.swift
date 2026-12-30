@@ -106,21 +106,20 @@ final class APGI_ExplorerUITests: XCTestCase {
   }
 
   func testSettingsNavigation() {
-    let settingsTab = self.app.buttons["Settings"]
-    if settingsTab.exists {
-      settingsTab.tap()
+    self.openTab("Settings")
+    let appearance = self.text(containing: "Appearance")
+    XCTAssertTrue(appearance.waitForExistence(timeout: 5))
+    appearance.click()
+    XCTAssertTrue(self.text(containing: "Font Size").waitForExistence(timeout: 5))
+  }
 
-      let settingsTitle = self.app.staticTexts["Settings"]
-      XCTAssertTrue(settingsTitle.exists)
-
-      let appearanceButton = self.app.buttons["Appearance"]
-      if appearanceButton.exists {
-        appearanceButton.tap()
-
-        let appearanceTitle = self.app.staticTexts["Appearance"]
-        XCTAssertTrue(appearanceTitle.waitForExistence(timeout: 2))
-      }
-    }
+  /// The toolbar gear on the other tabs must open Settings too.
+  func testToolbarSettingsButton() {
+    self.openTab("Quiz")
+    let button = self.app.windows.firstMatch.toolbars.buttons["Settings"]
+    XCTAssertTrue(button.waitForExistence(timeout: 5))
+    button.click()
+    XCTAssertTrue(self.text(containing: "General").waitForExistence(timeout: 5))
   }
 
   func testExportFunctionality() {

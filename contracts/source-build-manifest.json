@@ -1,6 +1,6 @@
 {
   "schema": "explorer-source-build/1",
-  "source_tree_sha256": "a446bb0b3fe98dae6adbfd9f7e21e8b068293dbbf43f83663b1a77c27a3cf43b",
+  "source_tree_sha256": "66a2a6801f18edfe15d2e600fe981e04da2025007b13396cbde08bb94b8564dc",
   "files": [
     {
       "path": ".gitattributes",
@@ -12,7 +12,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "453934f5596a69643bdc9d930808f41c176d4d6d023993f5d067ed1abe370a51"
+      "sha256": "05e892763a3fb6b9c32bf518b320cf13978d557fddc7999d14a6f9e4b3b1ebfc"
     },
     {
       "path": ".github/workflows/nightly.yml",
@@ -808,7 +808,7 @@
     },
     {
       "path": "APGI-ExplorerUITests/APGI_ExplorerUITests.swift",
-      "sha256": "8239b77775432380f5db06f2b51445a6bd6e2a8e21516851347b4c71c5094f8d"
+      "sha256": "a9216a3f03a51bb72ef937251f1a6a18c6c7cb63fac20dff65ac31c67b068730"
     },
     {
       "path": "LICENSE",
@@ -968,7 +968,7 @@
     },
     {
       "path": "docs/EXPLORER_AUDIT.md",
-      "sha256": "3765f8e82cf0342480f66a78330ee56e54fdfee855e5bc8f8317329b4e88ea97"
+      "sha256": "c672c6b74437c69597f8a0ffa697ffe1bfaa5abaabd14142e3ee7d82e3a94f88"
     },
     {
       "path": "docs/MERGE_CONFLICT_PLAYBOOK.md",
